@@ -299,6 +299,10 @@
       "title": "EMG 到 MIDI 音乐",
       "description": "实时生物信号声化：来自 BioRadio 的 EMG/EEG 通过 Lab Streaming Layer 流式传输并映射到 MIDI 音符以进行现场表演。AWARE-AI 春季黑客马拉松团队项目，与 Victor Lockwood、Parth Kapur、Grant Bosworth 和 Sophia Caruana 合作（2026 年 2 月）。"
     },
+    "myo-lever": {
+      "title": "Myo 杠杆控制器",
+      "description": "用单侧前臂和 Myo 臂环操控模拟的 Clearpath Jackal 机器人：手臂角度控制转向，紧握拳头刹车。通过臂环传感器将手臂倾角转化为行进速度与转向，并利用肌电信号（EMG）判定刹车。AWARE-AI 2026 年秋季黑客马拉松团队项目，荣获最佳展示奖（Best Presentation，2026 年 10 月）。"
+    },
     "blockchain-explorer": {
       "title": "区块链浏览器",
       "description": "DocBridge.io 文档认证的私有区块链系统和管理仪表板：SHA-256 工作量证明挖矿、交易浏览器、用户管理、Google OAuth 2.0 + JWT。本科毕业设计（USF，2022 年 5 月）。"

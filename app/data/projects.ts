@@ -185,6 +185,24 @@ export const projects: Project[] = [
     githubUrl: 'https://github.com/ajbarea/bioradio-music'
   },
   {
+    id: 'myo-lever',
+    title: 'Myo Lever Controller',
+    technologies: [
+      'Python',
+      'Myo armband (EMG/IMU)',
+      'Lab Streaming Layer',
+      'NumPy',
+      'PyTorch',
+      'WebSocket',
+      'Zensical'
+    ],
+    types: ['hackathon', 'ai-ml', 'robotics'],
+    thumbnailUrl: '/images/projects/myo-lever.webp',
+    screenshots: ['/images/projects/screenshots/myo-lever.webp'],
+    docsUrl: 'https://ajbarea.github.io/myo-lever/',
+    githubUrl: 'https://github.com/ajbarea/myo-lever'
+  },
+  {
     id: 'blockchain-explorer',
     title: 'Blockchain Explorer',
     technologies: ['JavaScript', 'Node.js', 'Express', 'Sequelize', 'Google OAuth 2.0', 'JWT'],

@@ -299,6 +299,10 @@
       "title": "EMG-to-MIDI Music",
       "description": "Real-time biosignal sonification: EMG/EEG from the BioRadio streams over Lab Streaming Layer and maps to MIDI notes for live performance. AWARE-AI Spring Hackathon team project with Victor Lockwood, Parth Kapur, Grant Bosworth, and Sophia Caruana (Feb 2026)."
     },
+    "myo-lever": {
+      "title": "Myo Lever Controller",
+      "description": "Drive a simulated Clearpath Jackal with one forearm: arm angle steers, a firm fist brakes. A Myo armband turns arm angles into speed and steering while muscle signals (EMG) brake. AWARE-AI Fall 2026 Hackathon team entry, awarded Best Presentation (Oct 2026)."
+    },
     "blockchain-explorer": {
       "title": "Blockchain Explorer",
       "description": "Private blockchain system and admin dashboard for DocBridge.io document certification: Proof-of-Work mining with SHA-256, transaction explorer, user management, Google OAuth 2.0 + JWT. Senior capstone (USF, May 2022)."

@@ -299,6 +299,10 @@
       "title": "EMGからMIDIへの音楽",
       "description": "リアルタイム生体信号ソニフィケーション：BioRadioからのEMG/EEGをLab Streaming Layer経由でストリーミングし、ライブ演奏用のMIDIノートにマッピング。AWARE-AI Spring Hackathonのチームプロジェクト（Victor Lockwood、Parth Kapur、Grant Bosworth、Sophia Caruanaとの共同、2026年2月）。"
     },
+    "myo-lever": {
+      "title": "Myoレバーコントローラー",
+      "description": "片腕の前腕とMyoアームバンドでシミュレートされたClearpath Jackalを操作：腕の角度で操縦し、拳を強く握ってブレーキ。腕の傾きで速度とステアリングを制御し、筋肉信号（EMG）でブレーキを検知。AWARE-AI Fall 2026 Hackathonのチームプロジェクトで、最優秀プレゼンテーション賞（Best Presentation）を受賞（2026年10月）。"
+    },
     "blockchain-explorer": {
       "title": "ブロックチェーンエクスプローラー",
       "description": "DocBridge.ioの文書認証のためのプライベートブロックチェーンシステムと管理ダッシュボード：SHA-256によるProof-of-Workマイニング、トランザクションエクスプローラー、ユーザー管理、Google OAuth 2.0 + JWT。USFの卒業研究（2022年5月）。"
