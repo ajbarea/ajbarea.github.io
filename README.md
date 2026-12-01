@@ -2,7 +2,7 @@
 
 # Multilingual Nuxt Portfolio
 
-_A multilingual Nuxt 4 portfolio with prerendered SEO, dual industry/research resume views, and a local-LLM translation pipeline — fork it and make it your own._
+_A multilingual Nuxt 4 portfolio with prerendered SEO, dual industry/research resume views, and a local-LLM translation pipeline. Fork it and make it your own._
 
 [![Nuxt](https://img.shields.io/badge/Nuxt-4.4-00DC82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
 [![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org)
@@ -22,7 +22,7 @@ _A multilingual Nuxt 4 portfolio with prerendered SEO, dual industry/research re
 
 A multilingual Nuxt 4 portfolio you can fork and make your own: four languages with prerendered `hreflang` SEO, a filterable project gallery, and dual industry/research resume views. The live demo is [ajbarea.github.io](https://ajbarea.github.io/).
 
-The full content surface (~280 strings) lives in `i18n/locales/*.json`, and structured data (profile, projects, timeline, publications, …) in `app/data/`. Swapping in your own content is mostly editing those files; adding a new language is a one-line config edit plus a translation file.
+The full content surface (~280 strings) lives in `i18n/locales/*.json`, and structured data (profile, projects, timeline, publications, and so on) in `app/data/`. Swapping in your own content is mostly editing those files; adding a new language is a one-line config edit plus a translation file.
 
 ---
 
@@ -87,12 +87,12 @@ npm run preview     # serve the built site locally
 
 ## Make it yours
 
-Fork the repo, then edit content — no framework changes needed:
+Fork the repo, then edit content. The framework code stays as it is:
 
-- **Profile, projects, experience, publications** — `app/data/*.ts` (typed; the gallery, resume, and Recent Activity all read from here).
-- **All visible copy** — `i18n/locales/en.json` is canonical; translate the others by hand or with `scripts/auto-translate.mjs`.
-- **Images** — swap the image paths in `app/data/*`; files live under `public/images/`.
-- **Deploy** — push to `main`; GitHub Actions builds and publishes to GitHub Pages.
+- **Profile, projects, experience, publications:** `app/data/*.ts` (typed; the gallery, resume, and Recent Activity all read from here).
+- **All visible copy:** `i18n/locales/en.json` is canonical; translate the others by hand or with `scripts/auto-translate.mjs`.
+- **Images:** swap the image paths in `app/data/*`; files live under `public/images/`.
+- **Deploy:** push to `main`; GitHub Actions builds and publishes to GitHub Pages.
 
 ---
 
@@ -157,7 +157,7 @@ i18n: {
 }
 ```
 
-The `LanguageSelector` component picks up the new locale automatically from the dynamic locale list. `hreflang`, `canonical`, and `og:locale` tags update via `useLocaleHead({ seo: true })` on each page. No code changes needed.
+The `LanguageSelector` component picks up the new locale automatically from the dynamic locale list. `hreflang`, `canonical`, and `og:locale` tags update via `useLocaleHead({ seo: true })` on each page, so no code changes are required.
 
 For the full phased rollout (Phases 1a → 1b → 2 → 3) and the per-language quality observations, see [`IMPL.md`](IMPL.md).
 
