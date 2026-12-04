@@ -2,12 +2,14 @@
 // Translate i18n/locales/en.json into a target locale via local Ollama + Qwen2.5.
 // Usage:
 //   node scripts/auto-translate.mjs --target {es|ja|zh}
+//   node scripts/auto-translate.mjs --target {es|ja|zh} --dry-run
 //   node scripts/auto-translate.mjs --target es --fresh   # ignore existing draft, retranslate everything
 // Outputs i18n/locales/{target}.draft.json plus a {target}.hashes.json source-hash map.
 // Incremental: re-running fills in missing keys AND re-translates any key whose English
 // source changed (detected via the hash map); unchanged keys are reused untouched.
 // To verify an existing locale, run --fresh and diff against the committed file.
 
+import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -140,7 +142,22 @@ function shortPreview(s) {
   return flat.length < s.length ? `${flat}...` : flat
 }
 
-async function walk(source, existing, existingHashes, targetLang, path) {
+async function walk(source, existing, existingHashes, targetLang, path, opts = {}) {
+  const {
+    haveHashes: useHashes = haveHashes,
+    translateFn = translate,
+    dryRun = false,
+    translatedPaths = [],
+    reusedCounter = { count: 0 }
+  } = opts
+  const nextOpts = {
+    haveHashes: useHashes,
+    translateFn,
+    dryRun,
+    translatedPaths,
+    reusedCounter
+  }
+
   if (Array.isArray(source)) {
     const out = []
     for (let i = 0; i < source.length; i++) {
@@ -153,17 +170,25 @@ async function walk(source, existing, existingHashes, targetLang, path) {
             existingValue: existingItem,
             existingHash: existingItemHash,
             sourceString: source[i],
-            haveHashes
+            haveHashes: useHashes
           })
         ) {
+          reusedCounter.count++
           out.push(existingItem)
+        } else if (dryRun) {
+          translatedPaths.push(childPath)
+          console.log(`  [dry-run] would translate ${childPath}`)
+          out.push(source[i])
         } else {
-          const result = await translate(source[i], targetLang, childPath)
+          translatedPaths.push(childPath)
+          const result = await translateFn(source[i], targetLang, childPath)
           console.log(`  ${childPath} → ${shortPreview(result)}`)
           out.push(result)
         }
       } else {
-        out.push(await walk(source[i], existingItem, existingItemHash, targetLang, childPath))
+        out.push(
+          await walk(source[i], existingItem, existingItemHash, targetLang, childPath, nextOpts)
+        )
       }
     }
     return out
@@ -177,7 +202,8 @@ async function walk(source, existing, existingHashes, targetLang, path) {
         existing?.[key],
         existingHashes?.[key],
         targetLang,
-        childPath
+        childPath,
+        nextOpts
       )
     }
     return out
@@ -188,11 +214,19 @@ async function walk(source, existing, existingHashes, targetLang, path) {
         existingValue: existing,
         existingHash: existingHashes,
         sourceString: source,
-        haveHashes
+        haveHashes: useHashes
       })
-    )
+    ) {
+      reusedCounter.count++
       return existing
-    const result = await translate(source, targetLang, path)
+    }
+    if (dryRun) {
+      translatedPaths.push(path)
+      console.log(`  [dry-run] would translate ${path}`)
+      return source
+    }
+    translatedPaths.push(path)
+    const result = await translateFn(source, targetLang, path)
     console.log(`  ${path} → ${shortPreview(result)}`)
     return result
   }
@@ -213,48 +247,163 @@ async function pingOllama() {
   }
 }
 
-async function main() {
-  const args = process.argv.slice(2)
-  const targetIdx = args.indexOf('--target')
-  if (targetIdx === -1 || !args[targetIdx + 1]) {
-    console.error('Usage: node scripts/auto-translate.mjs --target {es|ja|zh} [--fresh]')
-    process.exit(1)
+function readOriginMainEnglish(rootDir = ROOT) {
+  for (const ref of ['origin/main:i18n/locales/en.json', 'HEAD:i18n/locales/en.json']) {
+    try {
+      const raw = execFileSync('git', ['-C', rootDir, 'show', ref], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+      return JSON.parse(raw)
+    } catch {
+      // try next ref
+    }
   }
-  const target = args[targetIdx + 1]
-  const fresh = args.includes('--fresh')
+  return null
+}
+
+function isDraftStale({ draft, hashes, committedTarget, originEnHashes, currentEn }) {
+  if (Array.isArray(committedTarget)) {
+    if (!Array.isArray(draft) || draft.length < committedTarget.length) return true
+    for (let i = 0; i < committedTarget.length; i++) {
+      if (
+        isDraftStale({
+          draft: draft[i],
+          hashes: Array.isArray(hashes) ? hashes[i] : undefined,
+          committedTarget: committedTarget[i],
+          originEnHashes: Array.isArray(originEnHashes) ? originEnHashes[i] : undefined,
+          currentEn: Array.isArray(currentEn) ? currentEn[i] : undefined
+        })
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+  if (committedTarget !== null && typeof committedTarget === 'object') {
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return true
+    for (const key of Object.keys(committedTarget)) {
+      if (
+        isDraftStale({
+          draft: draft[key],
+          hashes: hashes?.[key],
+          committedTarget: committedTarget[key],
+          originEnHashes: originEnHashes?.[key],
+          currentEn: currentEn?.[key]
+        })
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+  if (typeof committedTarget === 'string') {
+    if (draft == null) return true
+    if (typeof originEnHashes === 'string') {
+      if (typeof hashes !== 'string') return true
+      const currentHash = typeof currentEn === 'string' ? sha(currentEn) : null
+      if (hashes !== originEnHashes && hashes !== currentHash) return true
+    }
+  }
+  return false
+}
+
+async function runAutoTranslate({
+  target,
+  fresh = false,
+  dryRun = false,
+  rootDir = ROOT,
+  localesDir = LOCALES,
+  translateFn = null
+}) {
   if (!LANG_NAMES[target]) {
-    console.error(`Unknown target: ${target}. Choose one of ${Object.keys(LANG_NAMES).join(', ')}`)
-    process.exit(1)
+    throw new Error(
+      `Unknown target: ${target}. Choose one of ${Object.keys(LANG_NAMES).join(', ')}`
+    )
+  }
+  if (!dryRun && !translateFn) {
+    await pingOllama()
   }
 
-  await pingOllama()
+  const source = JSON.parse(await readFile(resolve(localesDir, 'en.json'), 'utf8'))
+  const draftPath = resolve(localesDir, `${target}.draft.json`)
+  const hashPath = resolve(localesDir, `${target}.hashes.json`)
+  const committedPath = resolve(localesDir, `${target}.json`)
 
-  const source = JSON.parse(await readFile(resolve(LOCALES, 'en.json'), 'utf8'))
-  const draftPath = resolve(LOCALES, `${target}.draft.json`)
-  const hashPath = resolve(LOCALES, `${target}.hashes.json`)
   let existing = null
   let existingHashes = null
-  if (!fresh && existsSync(draftPath)) {
-    existing = JSON.parse(await readFile(draftPath, 'utf8'))
-    if (existsSync(hashPath)) {
-      existingHashes = JSON.parse(await readFile(hashPath, 'utf8'))
-      haveHashes = true
-      console.log(
-        `Resuming from ${target}.draft.json (re-translating only missing keys + keys whose English source changed)`
-      )
-    } else {
-      console.log(
-        `Resuming from ${target}.draft.json (no ${target}.hashes.json yet — reusing every present key and writing the hash map so future runs detect source edits)`
-      )
+  let useHashes = false
+  let mode = 'initial'
+
+  if (!fresh) {
+    const committedTarget = existsSync(committedPath)
+      ? JSON.parse(await readFile(committedPath, 'utf8'))
+      : null
+    const originEn = committedTarget ? readOriginMainEnglish(rootDir) : null
+    const originEnHashes = originEn ? hashTree(originEn) : null
+
+    if (existsSync(draftPath)) {
+      const draft = JSON.parse(await readFile(draftPath, 'utf8'))
+      const hashes = existsSync(hashPath) ? JSON.parse(await readFile(hashPath, 'utf8')) : null
+      if (
+        committedTarget &&
+        isDraftStale({ draft, hashes, committedTarget, originEnHashes, currentEn: source })
+      ) {
+        console.log(
+          `Refusing stale ${target}.draft.json (behind ${target}.json / origin/main); seeding from ${target}.json and origin/main en.json`
+        )
+        existing = committedTarget
+        existingHashes = originEnHashes
+        useHashes = Boolean(originEnHashes)
+        mode = 'seeded-stale-refused'
+      } else {
+        existing = draft
+        existingHashes = hashes
+        useHashes = Boolean(hashes)
+        mode = 'resumed'
+        if (useHashes) {
+          console.log(
+            `Resuming from ${target}.draft.json (re-translating only missing keys + keys whose English source changed)`
+          )
+        } else {
+          console.log(
+            `Resuming from ${target}.draft.json (no ${target}.hashes.json yet — reusing every present key and writing the hash map so future runs detect source edits)`
+          )
+        }
+      }
+    } else if (committedTarget) {
+      console.log(`Seeding ${target}.draft.json from ${target}.json and origin/main en.json`)
+      existing = committedTarget
+      existingHashes = originEnHashes
+      useHashes = Boolean(originEnHashes)
+      mode = 'seeded'
     }
-  } else if (fresh) {
+  } else {
+    mode = 'fresh'
     console.log(`--fresh: ignoring any existing ${target}.draft.json`)
   }
 
-  console.log(`Translating en → ${LANG_NAMES[target]} via ${MODEL}\n`)
+  console.log(
+    `${dryRun ? '[dry-run] Checking' : 'Translating'} en → ${LANG_NAMES[target]} via ${MODEL}\n`
+  )
+  const translatedPaths = []
+  const reusedCounter = { count: 0 }
   const start = Date.now()
-  const out = await walk(source, existing, existingHashes, target, '')
+  const out = await walk(source, existing, existingHashes, target, '', {
+    haveHashes: useHashes,
+    translateFn: translateFn || translate,
+    dryRun,
+    translatedPaths,
+    reusedCounter
+  })
   const elapsedSec = ((Date.now() - start) / 1000).toFixed(1)
+
+  if (dryRun) {
+    console.log(
+      `\nDry run: ${translatedPaths.length} key(s) would be translated, ${reusedCounter.count} reused.`
+    )
+    return { mode, translatedPaths, reusedCount: reusedCounter.count, out }
+  }
 
   await writeFile(draftPath, JSON.stringify(out, null, 2) + '\n', 'utf8')
   await writeFile(hashPath, JSON.stringify(hashTree(source), null, 2) + '\n', 'utf8')
@@ -272,13 +421,34 @@ async function main() {
     console.log(`\nAll keys translated cleanly.`)
   }
 
-  const existingFinal = resolve(LOCALES, `${target}.json`)
-  if (existsSync(existingFinal)) {
+  if (existsSync(committedPath)) {
     console.log(`\nVerify by diffing against your committed file:`)
-    console.log(`  diff ${existingFinal} ${draftPath}`)
+    console.log(`  diff ${committedPath} ${draftPath}`)
   } else {
     console.log(`\nReview the draft, then promote to ${target}.json when satisfied.`)
   }
+
+  return { mode, translatedPaths, reusedCount: reusedCounter.count, out }
+}
+
+async function main() {
+  const args = process.argv.slice(2)
+  const targetIdx = args.indexOf('--target')
+  if (targetIdx === -1 || !args[targetIdx + 1]) {
+    console.error(
+      'Usage: node scripts/auto-translate.mjs --target {es|ja|zh} [--fresh] [--dry-run]'
+    )
+    process.exit(1)
+  }
+  const target = args[targetIdx + 1]
+  const fresh = args.includes('--fresh')
+  const dryRun = args.includes('--dry-run')
+  if (!LANG_NAMES[target]) {
+    console.error(`Unknown target: ${target}. Choose one of ${Object.keys(LANG_NAMES).join(', ')}`)
+    process.exit(1)
+  }
+
+  await runAutoTranslate({ target, fresh, dryRun })
 }
 
 const invokedDirectly =
@@ -291,4 +461,4 @@ if (invokedDirectly) {
   })
 }
 
-export { sha, hashTree, shouldReuse, walk, validate, placeholders }
+export { sha, hashTree, shouldReuse, walk, validate, placeholders, isDraftStale, runAutoTranslate }
