@@ -373,8 +373,8 @@ export const galleryImages: GalleryImage[] = [
     src: '/images/gallery/hackathon-best-ai-model.webp',
     width: 2000,
     height: 1377,
-    alt: 'AJ and Parth holding AWARE-AI Spring 2026 Hackathon Winner certificates',
-    caption: 'Best AI Model at the AWARE-AI Spring 2026 Hackathon, with Parth',
+    alt: 'Parth, Dr. Ferat Sahin, and AJ with AWARE-AI Spring 2026 Hackathon Winner certificates',
+    caption: 'Best AI Model at the AWARE-AI Spring 2026 Hackathon - Parth, Dr. Ferat Sahin, and AJ',
     location: 'Rochester, NY'
   },
   {
@@ -382,8 +382,8 @@ export const galleryImages: GalleryImage[] = [
     src: '/images/gallery/hackathon-team.webp',
     width: 2000,
     height: 1333,
-    alt: 'The spring hackathon team posing in front of their state machine sketch',
-    caption: 'the spring hackathon team in front of our state machine sketch',
+    alt: 'The spring hackathon team: AJ, Victor, Grant, Parth, and Sophia',
+    caption: 'the spring hackathon team - AJ, Victor, Grant, Parth, and Sophia',
     location: 'Rochester, NY'
   },
   {
