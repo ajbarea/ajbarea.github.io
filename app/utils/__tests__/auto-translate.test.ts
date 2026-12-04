@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -86,5 +86,87 @@ describe('auto-translate stale draft seeding (#151)', () => {
       projects: 'プロジェクト'
     })
     expect(writtenDraft.hero.title).toBe('JA:Updated Title')
+    const backup = JSON.parse(readFileSync(join(localesDir, 'ja.stale.draft.json'), 'utf8'))
+    expect(backup).toEqual({ nav: { home: '古いホーム' } })
+  })
+
+  async function run(localesDir: string, dir: string, dryRun = false) {
+    const mod = await import('../../../scripts/auto-translate.mjs')
+    const translated: string[] = []
+    const result = await mod.runAutoTranslate({
+      target: 'ja',
+      rootDir: dir,
+      localesDir,
+      dryRun,
+      translateFn: async (source: string, _lang: string, path: string) => {
+        translated.push(path)
+        return `JA:${source}`
+      }
+    })
+    return { mod, translated, result }
+  }
+
+  function writeJson(path: string, value: unknown) {
+    writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
+  }
+
+  it('refuses a current draft whose value disagrees with a later edit to the committed locale', async () => {
+    const { dir, localesDir, baseEn, baseJa } = makeTempRepo()
+    const { hashTree } = await import('../../../scripts/auto-translate.mjs')
+    writeJson(join(localesDir, 'ja.draft.json'), { ...baseJa, nav: { ...baseJa.nav, home: 'MT' } })
+    writeJson(join(localesDir, 'ja.hashes.json'), hashTree(baseEn))
+
+    const { translated, result } = await run(localesDir, dir)
+
+    expect(result.mode).toBe('seeded-stale-refused')
+    expect(translated).toEqual([])
+    expect(JSON.parse(readFileSync(join(localesDir, 'ja.draft.json'), 'utf8'))).toEqual(baseJa)
+    expect(existsSync(join(localesDir, 'ja.stale.draft.json'))).toBe(true)
+  })
+
+  it('resumes a draft that already translated the edited English key', async () => {
+    const { dir, localesDir, baseEn, baseJa } = makeTempRepo()
+    const { hashTree } = await import('../../../scripts/auto-translate.mjs')
+    const editedEn = { ...baseEn, hero: { title: 'Updated Title' } }
+    writeJson(join(localesDir, 'en.json'), editedEn)
+    writeJson(join(localesDir, 'ja.draft.json'), { ...baseJa, hero: { title: '新しいタイトル' } })
+    writeJson(join(localesDir, 'ja.hashes.json'), hashTree(editedEn))
+
+    const { translated, result } = await run(localesDir, dir)
+
+    expect(result.mode).toBe('resumed')
+    expect(translated).toEqual([])
+    expect(result.out.hero.title).toBe('新しいタイトル')
+    expect(existsSync(join(localesDir, 'ja.stale.draft.json'))).toBe(false)
+  })
+
+  it('refuses a draft whose array is shorter than the committed one', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { tags: ['One', 'Two'] })
+    writeJson(join(localesDir, 'ja.json'), { tags: ['一', '二'] })
+    execFileSync('git', ['commit', '-am', 'arrays'], { cwd: dir })
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: dir })
+    const { hashTree } = await import('../../../scripts/auto-translate.mjs')
+    writeJson(join(localesDir, 'ja.draft.json'), { tags: ['一'] })
+    writeJson(join(localesDir, 'ja.hashes.json'), hashTree({ tags: ['One'] }))
+
+    const { translated, result } = await run(localesDir, dir)
+
+    expect(result.mode).toBe('seeded-stale-refused')
+    expect(translated).toEqual([])
+    expect(result.out).toEqual({ tags: ['一', '二'] })
+  })
+
+  it('seeds a missing draft and writes nothing on a dry run', async () => {
+    const { dir, localesDir, baseEn } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, nav: { ...baseEn.nav, home: 'Start' } })
+
+    const { result } = await run(localesDir, dir, true)
+
+    expect(result.mode).toBe('seeded')
+    expect(result.translatedPaths).toEqual(['nav.home'])
+    expect(result.reusedCount).toBe(3)
+    expect(existsSync(join(localesDir, 'ja.draft.json'))).toBe(false)
+    expect(existsSync(join(localesDir, 'ja.hashes.json'))).toBe(false)
   })
 })

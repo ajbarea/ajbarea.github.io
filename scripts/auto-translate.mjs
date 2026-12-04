@@ -7,10 +7,12 @@
 // Outputs i18n/locales/{target}.draft.json plus a {target}.hashes.json source-hash map.
 // Incremental: re-running fills in missing keys AND re-translates any key whose English
 // source changed (detected via the hash map); unchanged keys are reused untouched.
+// A missing draft, or one behind the committed {target}.json, is seeded from {target}.json with
+// hashes from origin/main's en.json; a refused draft is kept as {target}.stale.draft.json.
 // To verify an existing locale, run --fresh and diff against the committed file.
 
 import { execFileSync } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -303,6 +305,8 @@ function isDraftStale({ draft, hashes, committedTarget, originEnHashes, currentE
       if (typeof hashes !== 'string') return true
       const currentHash = typeof currentEn === 'string' ? sha(currentEn) : null
       if (hashes !== originEnHashes && hashes !== currentHash) return true
+      // Same English as origin/main but another translation: the committed file was edited later.
+      if (hashes === originEnHashes && draft !== committedTarget) return true
     }
   }
   return false
@@ -405,6 +409,11 @@ async function runAutoTranslate({
     return { mode, translatedPaths, reusedCount: reusedCounter.count, out }
   }
 
+  if (mode === 'seeded-stale-refused') {
+    const backupPath = resolve(localesDir, `${target}.stale.draft.json`)
+    await copyFile(draftPath, backupPath)
+    console.log(`Kept the refused draft as ${backupPath}`)
+  }
   await writeFile(draftPath, JSON.stringify(out, null, 2) + '\n', 'utf8')
   await writeFile(hashPath, JSON.stringify(hashTree(source), null, 2) + '\n', 'utf8')
   console.log(`\nWrote ${draftPath}`)
