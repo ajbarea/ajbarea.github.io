@@ -369,6 +369,24 @@ export const galleryImages: GalleryImage[] = [
     location: 'Mount Rainier, WA'
   },
   {
+    id: 'hackathon-best-ai-model',
+    src: '/images/gallery/hackathon-best-ai-model.webp',
+    width: 2000,
+    height: 1377,
+    alt: 'Parth, Dr. Ferat Sahin, and AJ with AWARE-AI Spring 2026 Hackathon Winner certificates',
+    caption: 'Best AI Model at the AWARE-AI Spring 2026 Hackathon - Parth, Dr. Ferat Sahin, and AJ',
+    location: 'Rochester, NY'
+  },
+  {
+    id: 'hackathon-team',
+    src: '/images/gallery/hackathon-team.webp',
+    width: 2000,
+    height: 1333,
+    alt: 'The spring hackathon team: AJ, Victor, Grant, Parth, and Sophia',
+    caption: 'the spring hackathon team - AJ, Victor, Grant, Parth, and Sophia',
+    location: 'Rochester, NY'
+  },
+  {
     id: 'cascade-vista',
     src: '/images/gallery/cascade-vista.webp',
     width: 2000,
