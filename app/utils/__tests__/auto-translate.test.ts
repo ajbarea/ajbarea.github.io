@@ -433,6 +433,36 @@ describe('auto-translate source tracking (#151)', () => {
     )
   })
 
+  // Round 4: committing --accept output must not let history vouch for a key the map flags.
+  it('a failed key --accept wrote as English is retranslated after the commit', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'Card' })
+    commitAll(dir, 'new key')
+    await run(dir, localesDir, { fail: ['card'] })
+    const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
+    expect(res.stale).toEqual(['card'])
+    commitAll(dir, 'accept the draft')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['card'])
+  })
+
+  it('a stale draft value --accept wrote is retranslated after the commit', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'X1' })
+    commitAll(dir, 'new key X1')
+    await run(dir, localesDir) // draft: card -> JA:X1
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'X2' })
+    commitAll(dir, 'reword to X2 before the draft is accepted')
+    const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
+    expect(readJson(join(localesDir, 'ja.json')).card).toBe('JA:X1')
+    expect(res.stale).toEqual(['card'])
+    commitAll(dir, 'accept the draft')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['card'])
+  })
+
   it('--mark-current records hand translations of changed keys and nothing else', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))

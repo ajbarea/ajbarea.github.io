@@ -242,6 +242,11 @@ function git(rootDir, args, input) {
   })
 }
 
+// A path as git names it: relative to the repo root, with forward slashes.
+function gitPath(rootDir, p) {
+  return relative(rootDir, p).split(sep).join('/')
+}
+
 // Read many `<rev>:<path>` blobs through one `git cat-file --batch` process.
 // Returns one parsed JSON value (or null when missing/unparseable) per spec.
 function readBlobs(rootDir, specs) {
@@ -269,18 +274,22 @@ function readBlobs(rootDir, specs) {
 }
 
 // Per key, the hash of the English that the current {target}.json value was translated
-// from: en.json at the commit that last changed that key's translation. A value that
+// from, judged at the commit that last changed that key's translation: when that commit
+// also wrote {target}.source-hashes.json (--accept, --mark-current), the map's entry then
+// is the source, since the tool that wrote it knew it (a stale or failed key it flagged
+// stays flagged); otherwise (a hand translation) en.json at that commit. A value that
 // differs from the last committed one (an uncommitted edit) gets null. Returns null when
 // git history is unavailable.
 function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
   const committedPath = resolve(localesDir, `${target}.json`)
   if (!existsSync(committedPath)) return null
-  const toGit = (p) => relative(rootDir, p).split(sep).join('/')
+  const toGit = (p) => gitPath(rootDir, p)
   const relTarget = toGit(committedPath)
   const relEn = toGit(resolve(localesDir, 'en.json'))
+  const relMap = toGit(resolve(localesDir, `${target}.source-hashes.json`))
   let commits
   try {
-    commits = git(rootDir, ['log', '--format=%H', '--reverse', '--', relTarget])
+    commits = git(rootDir, ['log', '--format=%H', '--reverse', '--topo-order', '--', relTarget])
       .toString('utf8')
       .split('\n')
       .filter(Boolean)
@@ -293,19 +302,31 @@ function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
   }
   const blobs = readBlobs(
     rootDir,
-    commits.flatMap((c) => [`${c}:${relTarget}`, `${c}:${relEn}`])
+    commits.flatMap((c) => [
+      `${c}:${relTarget}`,
+      `${c}:${relEn}`,
+      `${c}:${relMap}`,
+      `${c}^:${relMap}`
+    ])
   )
   const sources = new Map()
   let prev = new Map()
   for (let i = 0; i < commits.length; i++) {
+    const [target, en, map, parentMap] = blobs.slice(4 * i, 4 * i + 4)
     // A commit where the locale is missing or invalid JSON says nothing about its keys.
-    if (blobs[2 * i] === null) continue
-    const flatTarget = flatten(blobs[2 * i])
-    const flatEn = flatten(blobs[2 * i + 1])
+    if (target === null) continue
+    const flatTarget = flatten(target)
+    const flatEn = flatten(en)
+    const flatMap =
+      map !== null && JSON.stringify(map) !== JSON.stringify(parentMap) ? flatten(map) : null
     for (const [p, v] of flatTarget) {
       if (prev.get(p) === v) continue
-      const en = flatEn.get(p)
-      sources.set(p, typeof en === 'string' ? sha(en) : null)
+      if (flatMap?.has(p)) {
+        sources.set(p, flatMap.get(p))
+        continue
+      }
+      const e = flatEn.get(p)
+      sources.set(p, typeof e === 'string' ? sha(e) : null)
     }
     prev = flatTarget
   }
@@ -315,9 +336,8 @@ function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
 
 // Per key of `committed`, the hash of the English it was translated from. A key counts
 // as made from today's English when either record says so: the committed
-// {target}.source-hashes.json entry, or git history (en.json at the commit that last
-// changed that translation), so a hand translation committed with its English counts
-// even if nobody updated the map. Otherwise the map's entry, else history's, else null
+// {target}.source-hashes.json entry, or git history (see deriveSourceHashes), so a hand
+// translation committed with its English counts even if nobody updated the map. Otherwise the map's entry, else history's, else null
 // (unknown, so the key is retranslated). History is read only when the map is not enough.
 async function loadReference({ target, rootDir, localesDir, committed, source }) {
   const map = await readJsonIfExists(resolve(localesDir, `${target}.source-hashes.json`))
@@ -481,6 +501,20 @@ async function runAutoTranslate({
   return result
 }
 
+// Refuse while any of `paths` has uncommitted edits: a write mode replaces those files, and
+// an uncommitted edit has no other copy.
+function requireCommitted(rootDir, paths, what, mode) {
+  let dirty
+  try {
+    dirty = git(rootDir, ['status', '--porcelain', '--', ...paths.map((q) => gitPath(rootDir, q))])
+      .toString('utf8')
+      .trim()
+  } catch (err) {
+    throw new Error(`Cannot check git status before ${mode}: ${err.message}`, { cause: err })
+  }
+  if (dirty) throw new Error(`Commit or stash the edits to ${what} first:\n${dirty}`)
+}
+
 // Promote the reviewed draft as a 3-way merge against {target}.base.draft.json (each
 // key's committed value, drafted value and English when the draft was written):
 //   - edited in the draft only (a reviewer's fix): the draft value, with that English
@@ -501,18 +535,7 @@ async function acceptDraft({ target, rootDir = ROOT, localesDir = LOCALES }) {
   }
   const committedPath = resolve(localesDir, `${target}.json`)
   const mapPath = resolve(localesDir, `${target}.source-hashes.json`)
-  const toGit = (q) => relative(rootDir, q).split(sep).join('/')
-  let dirty
-  try {
-    dirty = git(rootDir, ['status', '--porcelain', '--', toGit(committedPath), toGit(mapPath)])
-      .toString('utf8')
-      .trim()
-  } catch (err) {
-    throw new Error(`Cannot check git status before --accept: ${err.message}`, { cause: err })
-  }
-  if (dirty) {
-    throw new Error(`Commit or stash the edits to ${target}.json / its map first:\n${dirty}`)
-  }
+  requireCommitted(rootDir, [committedPath, mapPath], `${target}.json / its map`, '--accept')
 
   const source = JSON.parse(await readFile(resolve(localesDir, 'en.json'), 'utf8'))
   const committedTree = await readJsonIfExists(committedPath)
@@ -634,9 +657,10 @@ async function main() {
   if (mode === 'accept') return acceptDraft({ target })
   if (mode === 'mark-current') return markCurrent({ target, keys })
   if (mode === 'bootstrap') {
+    const path = resolve(LOCALES, `${target}.source-hashes.json`)
+    requireCommitted(ROOT, [path], `${target}.source-hashes.json`, '--bootstrap-source-hashes')
     const derived = deriveSourceHashes({ target })
     if (!derived) throw new Error(`No git history for ${target}.json`)
-    const path = resolve(LOCALES, `${target}.source-hashes.json`)
     await writeJson(path, derived)
     console.log(`Wrote ${path}`)
     return
