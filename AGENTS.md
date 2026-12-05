@@ -11,7 +11,7 @@ AJ Barea's portfolio at https://ajbarea.github.io/: a Nuxt 4 static site in four
 - Work in a git worktree and open a pull request; `main` is protected.
 - Never commit `COMMITS.md` (a local scratchpad).
 - `i18n/locales/en.json` is the canonical text; the other locales keep its placeholders (`{name}`, `{'@'}`) exactly. Project, profile and timeline data live in `app/data/`.
-- `scripts/auto-translate.mjs` needs a local Ollama and writes a gitignored `{lang}.draft.json` (with `*.hashes.json`) for review; run it only when asked. `es.json` is hand-authored; never promote a machine draft over it.
+- `scripts/auto-translate.mjs` needs a local Ollama and writes a gitignored `{lang}.draft.json` (with `*.hashes.json`) for review; run it only when asked. Promote with `--accept`, which also updates the committed `{lang}.source-hashes.json` (the English each translation came from); a hand translation committed with its English counts on its own; when the English changed but the translation still fits, record it with `--mark-current <key,...>` or the next run retranslates it. `es.json` is hand-authored; never promote a machine draft over it.
 - Every number in the README traces to its source. `scripts/check-readme-claims.mjs` checks the project count and filters against `app/data/projects.ts`, and the locale count and per-locale route arithmetic against `nuxt.config.ts`; update README and the script together.
 - `scripts/check-retired-names.mjs` fails when a retired project name appears in site content (today `IntelliFL`; the lab's name is `InteFL`). A merge to `main` deploys the live site.
 - Keep the site accessible: axe-core runs in the e2e suite, and motion respects reduced-motion settings.
