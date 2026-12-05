@@ -55,6 +55,24 @@ function makeTempRepo() {
   return { dir, localesDir }
 }
 
+// Look up `a.b` / `list[0]` in a tree.
+function at(tree: unknown, path: string): unknown {
+  return path
+    .split(/\.|\[(\d+)\]/)
+    .filter(Boolean)
+    .reduce((t: unknown, k) => (t as Record<string, unknown> | undefined)?.[k], tree)
+}
+
+// A committed map vouching that each value in `ja` came from the English in `en`
+// (or from `sources[path]` where given).
+function mapOf(en: unknown, ja: unknown, sources: Record<string, string> = {}) {
+  return mod.sourceMapTree(
+    en,
+    (p: string) => sources[p] ?? mod.sha(at(en, p)),
+    (p: string) => at(ja, p)
+  )
+}
+
 function commitAll(dir: string, message: string) {
   git(dir, 'add', '-A')
   git(dir, 'commit', '-q', '-m', message)
@@ -125,7 +143,7 @@ describe('auto-translate source tracking (#151)', () => {
 
   it('retranslates a committed key whose recorded source hash is out of date (committed map)', async () => {
     const { dir, localesDir } = makeTempRepo()
-    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mapOf(baseEn, baseJa))
     writeJson(join(localesDir, 'en.json'), { ...baseEn, nav: { ...baseEn.nav, about: 'Bio' } })
     commitAll(dir, 'reword about; map still records the old source')
 
@@ -135,7 +153,7 @@ describe('auto-translate source tracking (#151)', () => {
 
   it('a stale map entry does not hide a hand translation committed with its English', async () => {
     const { dir, localesDir } = makeTempRepo()
-    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mapOf(baseEn, baseJa))
     commitAll(dir, 'record sources')
     writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
     writeJson(join(localesDir, 'ja.json'), { ...baseJa, hero: { title: '新しいタイトル' } })
@@ -149,10 +167,10 @@ describe('auto-translate source tracking (#151)', () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
     commitAll(dir, 'reword; ja untouched in history')
-    writeJson(join(localesDir, 'ja.source-hashes.json'), {
-      ...mod.hashTree(baseEn),
-      hero: { title: mod.sha('New Title') }
-    })
+    writeJson(
+      join(localesDir, 'ja.source-hashes.json'),
+      mapOf(baseEn, baseJa, { 'hero.title': mod.sha('New Title') })
+    )
     const { result } = await run(dir, localesDir, { dryRun: true })
     expect(result.translatedPaths).toEqual([])
   })
@@ -176,7 +194,7 @@ describe('auto-translate source tracking (#151)', () => {
 
   it('a key the committed map lacks falls back to git history (a hand-translated new key)', async () => {
     const { dir, localesDir } = makeTempRepo()
-    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mapOf(baseEn, baseJa))
     commitAll(dir, 'record sources')
     writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'Card' })
     writeJson(join(localesDir, 'ja.json'), { ...baseJa, card: 'カード' })
@@ -322,7 +340,9 @@ describe('auto-translate source tracking (#151)', () => {
     await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
 
     expect(readJson(join(localesDir, 'ja.json')).hero.title).toBe('JA:New Title')
-    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(editedEn))
+    expect(readJson(join(localesDir, 'ja.source-hashes.json')).source).toEqual(
+      mod.hashTree(editedEn)
+    )
     // Promoted files are Prettier-formatted, so a committed map passes `make lint`.
     const prettier = await import('prettier')
     for (const name of ['ja.json', 'ja.source-hashes.json']) {
@@ -370,7 +390,7 @@ describe('auto-translate source tracking (#151)', () => {
     expect(ja.card).toBe('カード')
     expect(ja.hero.title).toBe('JA:New Title')
     expect(res.stale).toEqual([])
-    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(en3))
+    expect(readJson(join(localesDir, 'ja.source-hashes.json')).source).toEqual(mod.hashTree(en3))
   })
 
   it("--accept takes a reviewer's draft edits, including a fix to a failed key", async () => {
@@ -389,7 +409,7 @@ describe('auto-translate source tracking (#151)', () => {
     expect(ja.nav.home).toBe('ホーム（改善）')
     expect(ja.hero.title).toBe('新しいタイトル')
     expect(res.stale).toEqual([])
-    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(en2))
+    expect(readJson(join(localesDir, 'ja.source-hashes.json')).source).toEqual(mod.hashTree(en2))
   })
 
   it('--accept refuses a key changed in both ja.json and the draft, writing nothing', async () => {
@@ -428,7 +448,7 @@ describe('auto-translate source tracking (#151)', () => {
     const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
     expect(readJson(join(localesDir, 'ja.json')).hero.title).toBe('元のタイトル')
     expect(res.stale).toEqual(['hero.title'])
-    expect(readJson(join(localesDir, 'ja.source-hashes.json')).hero.title).toBe(
+    expect(readJson(join(localesDir, 'ja.source-hashes.json')).source.hero.title).toBe(
       mod.sha('Original Title')
     )
   })
@@ -463,9 +483,52 @@ describe('auto-translate source tracking (#151)', () => {
     expect(result.translatedPaths).toEqual(['card'])
   })
 
+  // Round 5: the map vouches for a value, not just an English text.
+  it('a draft edit --accept flagged stale stays stale after the commit, even with an unchanged map', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    const en1 = { ...baseEn, hero: { title: 'Old Title' } }
+    writeJson(join(localesDir, 'en.json'), en1)
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, hero: { title: '古いタイトル' } })
+    writeJson(
+      join(localesDir, 'ja.source-hashes.json'),
+      mapOf(en1, { ...baseJa, hero: { title: '古いタイトル' } })
+    )
+    commitAll(dir, 'translated, map current')
+    await run(dir, localesDir) // every key reused
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    commitAll(dir, 'reword upstream')
+    const draft = readJson(join(localesDir, 'ja.draft.json'))
+    draft.hero.title = '古いタイトル（改）' // reviewer polishes the Old Title translation
+    writeJson(join(localesDir, 'ja.draft.json'), draft)
+    const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
+    expect(res.stale).toEqual(['hero.title'])
+    commitAll(dir, 'accept the draft')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['hero.title'])
+  })
+
+  it('a hand translation counts even when the same commit marks another key current', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mapOf(baseEn, baseJa))
+    commitAll(dir, 'record sources')
+    const en2 = { ...baseEn, nav: { ...baseEn.nav, home: 'Start' }, hero: { title: 'New Title' } }
+    writeJson(join(localesDir, 'en.json'), en2)
+    writeJson(join(localesDir, 'ja.json'), {
+      ...baseJa,
+      nav: { ...baseJa.nav, home: 'スタート' },
+      hero: { title: '新しいタイトル' }
+    })
+    await mod.markCurrent({ target: 'ja', keys: ['nav.home'], localesDir })
+    commitAll(dir, 'hand-translate both, mark only nav.home')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual([])
+  })
+
   it('--mark-current records hand translations of changed keys and nothing else', async () => {
     const { dir, localesDir } = makeTempRepo()
-    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mapOf(baseEn, baseJa))
     writeJson(join(localesDir, 'en.json'), {
       nav: { ...baseEn.nav, home: 'Start', about: 'Bio' },
       hero: baseEn.hero
@@ -480,17 +543,23 @@ describe('auto-translate source tracking (#151)', () => {
     )
   })
 
-  it('--mark-current with no map keeps the git-derived source of every other key', async () => {
+  it('--mark-current with no map records only the marked key; history keeps the rest', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
     writeJson(join(localesDir, 'ja.json'), { ...baseJa, hero: { title: '新しいタイトル' } })
-    await mod.markCurrent({ target: 'ja', keys: ['hero.title'], rootDir: dir, localesDir })
-    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(
-      mod.hashTree({ ...baseEn, hero: { title: 'New Title' } })
+    await mod.markCurrent({ target: 'ja', keys: ['hero.title'], localesDir })
+    const map = readJson(join(localesDir, 'ja.source-hashes.json'))
+    expect(map.source).toEqual({
+      ...mod.hashTree(baseEn),
+      nav: { home: null, about: null, projects: null },
+      hero: { title: mod.sha('New Title') }
+    })
+    expect(map.value.hero.title).toBe(mod.sha('新しいタイトル'))
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual([])
+    await expect(mod.markCurrent({ target: 'ja', keys: ['nav'], localesDir })).rejects.toThrow(
+      /Not a string key/
     )
-    await expect(
-      mod.markCurrent({ target: 'ja', keys: ['nav'], rootDir: dir, localesDir })
-    ).rejects.toThrow(/Not a string key/)
   })
 
   it('parses the CLI strictly: unknown flags and dry-run with a write mode are errors', () => {
