@@ -14,13 +14,17 @@
 //                                committed value was translated FROM (gettext's `#| msgid`)
 //   {target}.draft.json          gitignored: the draft this script writes
 //   {target}.hashes.json         gitignored: per key, the English each draft value came from
-//   {target}.backup-*.draft.json gitignored: a draft kept before any of its values was dropped
+//   {target}.base.draft.json     gitignored: the merge base --accept uses (committed value,
+//                                drafted value and English per key when the draft was written)
+//   {target}.backup-*.draft.json gitignored: a draft (and its .hashes.json) kept before any
+//                                of its values was dropped
 //
 // Each key is taken from the first source whose recorded English matches today's en.json:
 // the committed {target}.json, then the draft, else it is translated. For a key the committed
 // map lacks (or with no map), the source is derived from git history: en.json at the commit
 // that last changed that key's translation; an uncommitted edit has no known source.
-// --accept copies the draft to {target}.json and its hash map to {target}.source-hashes.json.
+// --accept merges the reviewed draft into {target}.json (3-way, see acceptDraft) and
+// records each key's source in {target}.source-hashes.json.
 
 import { execFileSync } from 'node:child_process'
 import { constants as fsConstants, existsSync, readFileSync } from 'node:fs'
@@ -309,24 +313,27 @@ function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
   return mapLeaves(current, (p, v) => (prev.get(p) === v ? (sources.get(p) ?? null) : null))
 }
 
-// Per key of `committed`, the hash of the English it was translated from: the committed
-// {target}.source-hashes.json entry, or (for a key the map lacks, or with no map) the
-// git-history derivation. null means unknown, so the key is retranslated.
-async function loadReference({ target, rootDir, localesDir, committed }) {
+// Per key of `committed`, the hash of the English it was translated from. A key counts
+// as made from today's English when either record says so: the committed
+// {target}.source-hashes.json entry, or git history (en.json at the commit that last
+// changed that translation), so a hand translation committed with its English counts
+// even if nobody updated the map. Otherwise the map's entry, else history's, else null
+// (unknown, so the key is retranslated). History is read only when the map is not enough.
+async function loadReference({ target, rootDir, localesDir, committed, source }) {
   const map = await readJsonIfExists(resolve(localesDir, `${target}.source-hashes.json`))
   const recorded = flatten(map)
+  const english = flatten(source)
   let derived = null
-  let fromHistory = 0
   const reference = mapLeaves(committed, (p) => {
-    if (recorded.has(p)) return recorded.get(p)
+    const en = english.get(p)
+    const h = typeof en === 'string' ? sha(en) : undefined
+    if (h !== undefined && recorded.get(p) === h) return h
     derived ??= flatten(deriveSourceHashes({ target, rootDir, localesDir }))
-    fromHistory++
-    return derived.get(p) ?? null
+    if (h !== undefined && derived.get(p) === h) return h
+    return recorded.has(p) ? recorded.get(p) : (derived.get(p) ?? null)
   })
-  if (!map)
+  if (!map) {
     console.log(`No ${target}.source-hashes.json; derived each key's source from git history`)
-  else if (fromHistory > 0) {
-    console.log(`${fromHistory} key(s) missing from ${target}.source-hashes.json; used git history`)
   }
   return reference
 }
@@ -355,21 +362,21 @@ async function backupDraft(draftPath, hashPath, localesDir, target) {
   for (let n = 0; ; n++) {
     const base = `${target}.backup-${stamp}${n ? `-${n}` : ''}`
     const backupPath = resolve(localesDir, `${base}.draft.json`)
+    const hashBackupPath = resolve(localesDir, `${base}.hashes.json`)
+    if (existsSync(hashBackupPath)) continue
     try {
       await copyFile(draftPath, backupPath, fsConstants.COPYFILE_EXCL)
     } catch (err) {
       if (err.code !== 'EEXIST') throw err
       continue
     }
-    if (existsSync(hashPath)) {
-      await copyFile(
-        hashPath,
-        resolve(localesDir, `${base}.hashes.json`),
-        fsConstants.COPYFILE_EXCL
-      )
-    }
+    if (existsSync(hashPath)) await copyFile(hashPath, hashBackupPath, fsConstants.COPYFILE_EXCL)
     return backupPath
   }
+}
+
+function valueHash(v) {
+  return typeof v === 'string' ? sha(v) : null
 }
 
 function checkTarget(target) {
@@ -396,6 +403,7 @@ async function runAutoTranslate({
   const hashPath = resolve(localesDir, `${target}.hashes.json`)
   const committedPath = resolve(localesDir, `${target}.json`)
 
+  const basePath = resolve(localesDir, `${target}.base.draft.json`)
   const draft = await readJsonIfExists(draftPath)
   const candidates = []
   if (fresh) {
@@ -403,7 +411,7 @@ async function runAutoTranslate({
   } else {
     const committed = await readJsonIfExists(committedPath)
     if (committed) {
-      const reference = await loadReference({ target, rootDir, localesDir, committed })
+      const reference = await loadReference({ target, rootDir, localesDir, committed, source })
       candidates.push({ value: committed, hashes: reference })
     }
     if (draft) {
@@ -449,6 +457,16 @@ async function runAutoTranslate({
   }
   await writeJson(draftPath, out)
   await writeJson(hashPath, outHashes)
+  // The merge base for --accept: each key's committed and drafted value as of now.
+  const committedNow = flatten(await readJsonIfExists(committedPath))
+  const english = flatten(source)
+  const base = { committed: {}, written: {}, source: {} }
+  for (const [p, v] of flatten(out)) {
+    base.written[p] = valueHash(v)
+    base.committed[p] = valueHash(committedNow.get(p))
+    base.source[p] = valueHash(english.get(p))
+  }
+  await writeJson(basePath, base)
   console.log(`\nWrote ${draftPath}`)
   console.log(`Wrote ${hashPath}`)
   console.log(
@@ -463,11 +481,13 @@ async function runAutoTranslate({
   return result
 }
 
-// Promote the reviewed draft with the same per-key rule as a run, so nothing committed
-// after the draft was made is lost: a committed value whose recorded English is today's
-// stays; else a draft value made from today's English; else the committed value stays
-// (still flagged stale); else the draft value; else English. Refuses while the locale or
-// its map has uncommitted edits, since those have no other copy.
+// Promote the reviewed draft as a 3-way merge against {target}.base.draft.json (each
+// key's committed value, drafted value and English when the draft was written):
+//   - edited in the draft only (a reviewer's fix): the draft value, with that English
+//   - changed on both sides to different values: refused, listing the keys
+//   - otherwise the run's rule (current committed > current draft > stale committed >
+//     draft), so committed work since the draft that matches today's English is kept
+// Refuses while the locale or its map has uncommitted edits, since those have no other copy.
 async function acceptDraft({ target, rootDir = ROOT, localesDir = LOCALES }) {
   checkTarget(target)
   if (target === 'es') {
@@ -498,19 +518,31 @@ async function acceptDraft({ target, rootDir = ROOT, localesDir = LOCALES }) {
   const committedTree = await readJsonIfExists(committedPath)
   const committed = flatten(committedTree)
   const reference = committedTree
-    ? flatten(await loadReference({ target, rootDir, localesDir, committed: committedTree }))
+    ? flatten(
+        await loadReference({ target, rootDir, localesDir, committed: committedTree, source })
+      )
     : new Map()
+  const base = await readJsonIfExists(resolve(localesDir, `${target}.base.draft.json`))
+  if (!base)
+    throw new Error(`${target}.draft.json has no ${target}.base.draft.json; rerun the draft`)
   const drafted = flatten(draft)
   const draftedHashes = flatten(draftHashes)
   const picks = new Map()
   const counts = { committed: 0, draft: 0 }
   const stale = []
+  const conflicts = []
   mapLeaves(source, (p, v) => {
     const h = sha(v)
     const c = committed.get(p)
     const d = drafted.get(p)
+    const committedChanged = valueHash(c) !== (base.committed[p] ?? null)
+    const draftEdited = valueHash(d) !== (base.written[p] ?? null)
     let pick
-    if (typeof c === 'string' && reference.get(p) === h) pick = [c, h, 'committed']
+    if (committedChanged && draftEdited && c !== d) {
+      conflicts.push(p)
+      pick = [c, null, 'conflict']
+    } else if (draftEdited && typeof d === 'string') pick = [d, base.source[p] ?? null, 'draft']
+    else if (typeof c === 'string' && reference.get(p) === h) pick = [c, h, 'committed']
     else if (typeof d === 'string' && draftedHashes.get(p) === h) pick = [d, h, 'draft']
     else if (typeof c === 'string') pick = [c, reference.get(p) ?? null, 'committed']
     else if (typeof d === 'string') pick = [d, draftedHashes.get(p) ?? null, 'draft']
@@ -520,6 +552,12 @@ async function acceptDraft({ target, rootDir = ROOT, localesDir = LOCALES }) {
     picks.set(p, pick)
     return v
   })
+  if (conflicts.length > 0) {
+    throw new Error(
+      `${target}.json and the draft both changed these keys since the draft was written: ${conflicts.join(', ')}\n` +
+        `Make them agree (edit the draft or ${target}.json), then --accept again. Nothing was written.`
+    )
+  }
   await writeJson(
     committedPath,
     mapLeaves(source, (p) => picks.get(p)[0])
@@ -550,7 +588,7 @@ async function markCurrent({ target, keys, rootDir = ROOT, localesDir = LOCALES 
   }
   const mapPath = resolve(localesDir, `${target}.source-hashes.json`)
   const recorded = flatten(
-    await loadReference({ target, rootDir, localesDir, committed: committedTree })
+    await loadReference({ target, rootDir, localesDir, committed: committedTree, source })
   )
   const wanted = new Set(keys)
   const updated = mapLeaves(source, (p, v) => (wanted.has(p) ? sha(v) : (recorded.get(p) ?? null)))
@@ -627,5 +665,6 @@ export {
   runAutoTranslate,
   acceptDraft,
   markCurrent,
-  parseArgs
+  parseArgs,
+  backupDraft
 }

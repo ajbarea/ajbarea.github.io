@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import {
   existsSync,
@@ -133,15 +133,28 @@ describe('auto-translate source tracking (#151)', () => {
     expect(result.translatedPaths).toEqual(['nav.about'])
   })
 
-  it('a committed map takes precedence over git history', async () => {
+  it('a stale map entry does not hide a hand translation committed with its English', async () => {
     const { dir, localesDir } = makeTempRepo()
-    // History says ja matches en; the map says hero.title came from other English.
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    commitAll(dir, 'record sources')
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, hero: { title: '新しいタイトル' } })
+    commitAll(dir, 'feature PR: reword + hand translation, no --mark-current')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual([])
+  })
+
+  it('a current map entry vouches for a key that history cannot (shallow or squashed history)', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    commitAll(dir, 'reword; ja untouched in history')
     writeJson(join(localesDir, 'ja.source-hashes.json'), {
       ...mod.hashTree(baseEn),
-      hero: { title: mod.sha('Something Else') }
+      hero: { title: mod.sha('New Title') }
     })
     const { result } = await run(dir, localesDir, { dryRun: true })
-    expect(result.translatedPaths).toEqual(['hero.title'])
+    expect(result.translatedPaths).toEqual([])
   })
 
   it('derives per-key sources from history: a later ja commit for one key does not bless another', async () => {
@@ -253,6 +266,30 @@ describe('auto-translate source tracking (#151)', () => {
     }
   })
 
+  it('a backup skips a name whose hash backup already exists and touches neither file', async () => {
+    const { localesDir } = makeTempRepo()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T10:00:00.000Z'))
+    try {
+      const draftPath = join(localesDir, 'ja.draft.json')
+      const hashPath = join(localesDir, 'ja.hashes.json')
+      writeJson(draftPath, { nav: { home: 'D' } })
+      writeJson(hashPath, { nav: { home: 'h' } })
+      const stray = join(localesDir, 'ja.backup-2026-12-05T10-00-00-000Z.hashes.json')
+      writeFileSync(stray, 'stray')
+      const path = await mod.backupDraft(draftPath, hashPath, localesDir, 'ja')
+      expect(path).toBe(join(localesDir, 'ja.backup-2026-12-05T10-00-00-000Z-1.draft.json'))
+      expect(readJson(path)).toEqual({ nav: { home: 'D' } })
+      expect(existsSync(path.replace(/\.draft\.json$/, '.hashes.json'))).toBe(true)
+      expect(readFileSync(stray, 'utf8')).toBe('stray')
+      expect(existsSync(join(localesDir, 'ja.backup-2026-12-05T10-00-00-000Z.draft.json'))).toBe(
+        false
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('writes no backup when no draft value is discarded, and none on a dry run', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'ja.draft.json'), baseJa)
@@ -334,6 +371,53 @@ describe('auto-translate source tracking (#151)', () => {
     expect(ja.hero.title).toBe('JA:New Title')
     expect(res.stale).toEqual([])
     expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(en3))
+  })
+
+  it("--accept takes a reviewer's draft edits, including a fix to a failed key", async () => {
+    const { dir, localesDir } = makeTempRepo()
+    const en2 = { ...baseEn, hero: { title: 'New Title' } }
+    writeJson(join(localesDir, 'en.json'), en2)
+    commitAll(dir, 'reword')
+    await run(dir, localesDir, { fail: ['hero.title'] })
+    const draft = readJson(join(localesDir, 'ja.draft.json'))
+    draft.nav.home = 'ホーム（改善）' // English unchanged, reviewer improves the wording
+    draft.hero.title = '新しいタイトル' // reviewer translates the failed key
+    writeJson(join(localesDir, 'ja.draft.json'), draft)
+
+    const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
+    const ja = readJson(join(localesDir, 'ja.json'))
+    expect(ja.nav.home).toBe('ホーム（改善）')
+    expect(ja.hero.title).toBe('新しいタイトル')
+    expect(res.stale).toEqual([])
+    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(en2))
+  })
+
+  it('--accept refuses a key changed in both ja.json and the draft, writing nothing', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    await run(dir, localesDir)
+    const draft = readJson(join(localesDir, 'ja.draft.json'))
+    draft.nav.home = 'ドラフト側'
+    writeJson(join(localesDir, 'ja.draft.json'), draft)
+    writeJson(join(localesDir, 'ja.json'), {
+      ...baseJa,
+      nav: { ...baseJa.nav, home: 'コミット側' }
+    })
+    commitAll(dir, 'hand fix on main')
+
+    await expect(mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })).rejects.toThrow(
+      /both changed these keys.*nav\.home/
+    )
+    expect(readJson(join(localesDir, 'ja.json')).nav.home).toBe('コミット側')
+    expect(existsSync(join(localesDir, 'ja.source-hashes.json'))).toBe(false)
+  })
+
+  it('--accept refuses a draft written before merge bases existed', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.draft.json'), baseJa)
+    writeJson(join(localesDir, 'ja.hashes.json'), mod.hashTree(baseEn))
+    await expect(mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })).rejects.toThrow(
+      /base\.draft\.json/
+    )
   })
 
   it('--accept keeps a stale committed value over a failed draft key, still flagged', async () => {
