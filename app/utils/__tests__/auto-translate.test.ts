@@ -248,6 +248,9 @@ describe('auto-translate source tracking (#151)', () => {
     expect(names).toHaveLength(2)
     const kept = names.map((n) => readJson(join(localesDir, n)).nav.home).sort()
     expect(kept).toEqual(['一回目', '二回目'].sort())
+    for (const n of names) {
+      expect(existsSync(join(localesDir, n.replace(/\.draft\.json$/, '.hashes.json')))).toBe(true)
+    }
   })
 
   it('writes no backup when no draft value is discarded, and none on a dry run', async () => {
@@ -279,7 +282,7 @@ describe('auto-translate source tracking (#151)', () => {
     const editedEn = { ...baseEn, tags: ['One', 'Two'], hero: { title: 'New Title' } }
     writeJson(join(localesDir, 'en.json'), editedEn)
     await run(dir, localesDir)
-    await mod.acceptDraft({ target: 'ja', localesDir })
+    await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
 
     expect(readJson(join(localesDir, 'ja.json')).hero.title).toBe('JA:New Title')
     expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(editedEn))
@@ -297,10 +300,53 @@ describe('auto-translate source tracking (#151)', () => {
   })
 
   it('--accept refuses es (hand-authored) and a draft with no hash map', async () => {
-    const { localesDir } = makeTempRepo()
-    await expect(mod.acceptDraft({ target: 'es', localesDir })).rejects.toThrow(/hand-authored/)
+    const { dir, localesDir } = makeTempRepo()
+    const opts = { rootDir: dir, localesDir }
+    await expect(mod.acceptDraft({ target: 'es', ...opts })).rejects.toThrow(/hand-authored/)
     writeJson(join(localesDir, 'ja.draft.json'), baseJa)
-    await expect(mod.acceptDraft({ target: 'ja', localesDir })).rejects.toThrow(/hashes/)
+    await expect(mod.acceptDraft({ target: 'ja', ...opts })).rejects.toThrow(/hashes/)
+    writeJson(join(localesDir, 'ja.hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, hero: { title: '未コミット' } })
+    await expect(mod.acceptDraft({ target: 'ja', ...opts })).rejects.toThrow(/Commit or stash/)
+    expect(readJson(join(localesDir, 'ja.json')).hero.title).toBe('未コミット')
+  })
+
+  it('--accept keeps committed work made after the draft (hand fix, new key)', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    const en2 = { ...baseEn, hero: { title: 'New Title' } }
+    writeJson(join(localesDir, 'en.json'), en2)
+    commitAll(dir, 'reword the hero title')
+    await run(dir, localesDir) // draft: hero.title -> JA:New Title
+    // Meanwhile on main: a hand fix to nav.home and a new hand-translated key.
+    const en3 = { ...en2, card: 'Card' }
+    writeJson(join(localesDir, 'en.json'), en3)
+    writeJson(join(localesDir, 'ja.json'), {
+      ...baseJa,
+      nav: { ...baseJa.nav, home: 'ホーム（修正）' },
+      card: 'カード'
+    })
+    commitAll(dir, 'hand fix + new key')
+
+    const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
+    const ja = readJson(join(localesDir, 'ja.json'))
+    expect(ja.nav.home).toBe('ホーム（修正）')
+    expect(ja.card).toBe('カード')
+    expect(ja.hero.title).toBe('JA:New Title')
+    expect(res.stale).toEqual([])
+    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(en3))
+  })
+
+  it('--accept keeps a stale committed value over a failed draft key, still flagged', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    commitAll(dir, 'reword')
+    await run(dir, localesDir, { fail: ['hero.title'] })
+    const res = await mod.acceptDraft({ target: 'ja', rootDir: dir, localesDir })
+    expect(readJson(join(localesDir, 'ja.json')).hero.title).toBe('元のタイトル')
+    expect(res.stale).toEqual(['hero.title'])
+    expect(readJson(join(localesDir, 'ja.source-hashes.json')).hero.title).toBe(
+      mod.sha('Original Title')
+    )
   })
 
   it('--mark-current records hand translations of changed keys and nothing else', async () => {

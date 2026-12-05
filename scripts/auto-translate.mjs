@@ -349,17 +349,26 @@ async function writeJson(path, value) {
 }
 
 // Copy the draft to a new timestamped name; never overwrite an earlier backup.
-async function backupDraft(draftPath, localesDir, target) {
+// Its hash map goes beside it as {target}.backup-*.hashes.json, so a backup stays usable.
+async function backupDraft(draftPath, hashPath, localesDir, target) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   for (let n = 0; ; n++) {
-    const name = `${target}.backup-${stamp}${n ? `-${n}` : ''}.draft.json`
-    const backupPath = resolve(localesDir, name)
+    const base = `${target}.backup-${stamp}${n ? `-${n}` : ''}`
+    const backupPath = resolve(localesDir, `${base}.draft.json`)
     try {
       await copyFile(draftPath, backupPath, fsConstants.COPYFILE_EXCL)
-      return backupPath
     } catch (err) {
       if (err.code !== 'EEXIST') throw err
+      continue
     }
+    if (existsSync(hashPath)) {
+      await copyFile(
+        hashPath,
+        resolve(localesDir, `${base}.hashes.json`),
+        fsConstants.COPYFILE_EXCL
+      )
+    }
+    return backupPath
   }
 }
 
@@ -435,7 +444,7 @@ async function runAutoTranslate({
 
   const discarded = draft ? countDiscarded(draft, out) : 0
   if (discarded > 0) {
-    result.backupPath = await backupDraft(draftPath, localesDir, target)
+    result.backupPath = await backupDraft(draftPath, hashPath, localesDir, target)
     console.log(`Kept the previous draft (${discarded} value(s) replaced) as ${result.backupPath}`)
   }
   await writeJson(draftPath, out)
@@ -454,22 +463,76 @@ async function runAutoTranslate({
   return result
 }
 
-// Promote the reviewed draft: {target}.json <- draft, {target}.source-hashes.json <- its hashes.
-async function acceptDraft({ target, localesDir = LOCALES }) {
+// Promote the reviewed draft with the same per-key rule as a run, so nothing committed
+// after the draft was made is lost: a committed value whose recorded English is today's
+// stays; else a draft value made from today's English; else the committed value stays
+// (still flagged stale); else the draft value; else English. Refuses while the locale or
+// its map has uncommitted edits, since those have no other copy.
+async function acceptDraft({ target, rootDir = ROOT, localesDir = LOCALES }) {
   checkTarget(target)
   if (target === 'es') {
     throw new Error('es.json is hand-authored; never promote a machine draft over it')
   }
   const draft = await readJsonIfExists(resolve(localesDir, `${target}.draft.json`))
   if (!draft) throw new Error(`No ${target}.draft.json to accept`)
-  const hashes = await readJsonIfExists(resolve(localesDir, `${target}.hashes.json`))
-  if (!hashes) throw new Error(`${target}.draft.json has no ${target}.hashes.json; rerun the draft`)
-  await writeJson(resolve(localesDir, `${target}.json`), draft)
-  await writeJson(resolve(localesDir, `${target}.source-hashes.json`), hashes)
-  const unknown = []
-  mapLeaves(hashes, (p, v) => v === null && unknown.push(p))
-  console.log(`Promoted ${target}.draft.json to ${target}.json and recorded its sources`)
-  if (unknown.length) console.log(`Still English, retried next run: ${unknown.join(', ')}`)
+  const draftHashes = await readJsonIfExists(resolve(localesDir, `${target}.hashes.json`))
+  if (!draftHashes) {
+    throw new Error(`${target}.draft.json has no ${target}.hashes.json; rerun the draft`)
+  }
+  const committedPath = resolve(localesDir, `${target}.json`)
+  const mapPath = resolve(localesDir, `${target}.source-hashes.json`)
+  const toGit = (q) => relative(rootDir, q).split(sep).join('/')
+  let dirty
+  try {
+    dirty = git(rootDir, ['status', '--porcelain', '--', toGit(committedPath), toGit(mapPath)])
+      .toString('utf8')
+      .trim()
+  } catch (err) {
+    throw new Error(`Cannot check git status before --accept: ${err.message}`, { cause: err })
+  }
+  if (dirty) {
+    throw new Error(`Commit or stash the edits to ${target}.json / its map first:\n${dirty}`)
+  }
+
+  const source = JSON.parse(await readFile(resolve(localesDir, 'en.json'), 'utf8'))
+  const committedTree = await readJsonIfExists(committedPath)
+  const committed = flatten(committedTree)
+  const reference = committedTree
+    ? flatten(await loadReference({ target, rootDir, localesDir, committed: committedTree }))
+    : new Map()
+  const drafted = flatten(draft)
+  const draftedHashes = flatten(draftHashes)
+  const picks = new Map()
+  const counts = { committed: 0, draft: 0 }
+  const stale = []
+  mapLeaves(source, (p, v) => {
+    const h = sha(v)
+    const c = committed.get(p)
+    const d = drafted.get(p)
+    let pick
+    if (typeof c === 'string' && reference.get(p) === h) pick = [c, h, 'committed']
+    else if (typeof d === 'string' && draftedHashes.get(p) === h) pick = [d, h, 'draft']
+    else if (typeof c === 'string') pick = [c, reference.get(p) ?? null, 'committed']
+    else if (typeof d === 'string') pick = [d, draftedHashes.get(p) ?? null, 'draft']
+    else pick = [v, null, 'english']
+    if (pick[1] !== h) stale.push(p)
+    else counts[pick[2]]++
+    picks.set(p, pick)
+    return v
+  })
+  await writeJson(
+    committedPath,
+    mapLeaves(source, (p) => picks.get(p)[0])
+  )
+  await writeJson(
+    mapPath,
+    mapLeaves(source, (p) => picks.get(p)[1])
+  )
+  console.log(
+    `Wrote ${target}.json: ${counts.draft} key(s) from the draft, ${counts.committed} kept as committed`
+  )
+  if (stale.length) console.log(`Still not current, retried next run: ${stale.join(', ')}`)
+  return { fromDraft: counts.draft, keptCommitted: counts.committed, stale }
 }
 
 // Record that the committed translation of each key in `keys` was made from today's
