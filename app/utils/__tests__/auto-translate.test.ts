@@ -161,6 +161,33 @@ describe('auto-translate source tracking (#151)', () => {
     expect(result.translatedPaths).toEqual(['hero.title'])
   })
 
+  it('a key the committed map lacks falls back to git history (a hand-translated new key)', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    commitAll(dir, 'record sources')
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'Card' })
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, card: 'カード' })
+    commitAll(dir, 'feature PR: new key, hand-translated in the same commit')
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'Card', extra: 'Extra' })
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, card: 'カード', extra: '追加' })
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    // card: history says it came from today's English. extra: uncommitted, unknown source.
+    expect(result.translatedPaths).toEqual(['extra'])
+  })
+
+  it('history skips a commit whose locale is invalid JSON instead of crediting every key to the next commit', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'Newer Title' } })
+    writeFileSync(join(localesDir, 'ja.json'), JSON.stringify(baseJa, null, 2).replace(/}$/, ',}'))
+    commitAll(dir, 'reword en; ja.json broken by a trailing comma')
+    writeJson(join(localesDir, 'ja.json'), baseJa)
+    commitAll(dir, 'fix the comma only')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['hero.title'])
+  })
+
   it('an uncommitted edit to ja.json has no known source and is retranslated', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'ja.json'), { ...baseJa, nav: { ...baseJa.nav, about: '手で' } })
@@ -291,6 +318,41 @@ describe('auto-translate source tracking (#151)', () => {
     await expect(mod.markCurrent({ target: 'ja', keys: ['nav.nope'], localesDir })).rejects.toThrow(
       /nav\.nope/
     )
+  })
+
+  it('--mark-current with no map keeps the git-derived source of every other key', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, hero: { title: '新しいタイトル' } })
+    await mod.markCurrent({ target: 'ja', keys: ['hero.title'], rootDir: dir, localesDir })
+    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(
+      mod.hashTree({ ...baseEn, hero: { title: 'New Title' } })
+    )
+    await expect(
+      mod.markCurrent({ target: 'ja', keys: ['nav'], rootDir: dir, localesDir })
+    ).rejects.toThrow(/Not a string key/)
+  })
+
+  it('parses the CLI strictly: unknown flags and dry-run with a write mode are errors', () => {
+    expect(mod.parseArgs(['--target', 'ja', '--dry-run'])).toMatchObject({
+      target: 'ja',
+      mode: 'translate',
+      dryRun: true
+    })
+    expect(mod.parseArgs(['--target', 'ja', '--mark-current', 'a.b,c'])).toMatchObject({
+      mode: 'mark-current',
+      keys: ['a.b', 'c']
+    })
+    expect(() => mod.parseArgs(['--target', 'ja', '--dryrun'])).toThrow(/Unknown argument/)
+    expect(() => mod.parseArgs(['--target', 'ja', '--accept', '--dry-run'])).toThrow(
+      /does not take/
+    )
+    expect(() =>
+      mod.parseArgs(['--target', 'ja', '--accept', '--bootstrap-source-hashes'])
+    ).toThrow(/Choose one/)
+    expect(() => mod.parseArgs(['--target', 'ja', '--mark-current'])).toThrow(/key list/)
+    expect(() => mod.parseArgs(['--target', 'xx'])).toThrow(/Unknown target/)
+    expect(() => mod.parseArgs(['--dry-run'])).toThrow(/Usage/)
   })
 
   it('--fresh retranslates every key', async () => {

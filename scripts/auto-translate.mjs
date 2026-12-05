@@ -17,9 +17,9 @@
 //   {target}.backup-*.draft.json gitignored: a draft kept before any of its values was dropped
 //
 // Each key is taken from the first source whose recorded English matches today's en.json:
-// the committed {target}.json, then the draft, else it is translated. With no committed
-// map, the sources are derived per key from git history (en.json at the commit that last
-// changed that key's translation); an uncommitted edit has no known source.
+// the committed {target}.json, then the draft, else it is translated. For a key the committed
+// map lacks (or with no map), the source is derived from git history: en.json at the commit
+// that last changed that key's translation; an uncommitted edit has no known source.
 // --accept copies the draft to {target}.json and its hash map to {target}.source-hashes.json.
 
 import { execFileSync } from 'node:child_process'
@@ -173,9 +173,12 @@ function mapLeaves(tree, fn, path = '') {
   return typeof tree === 'string' ? fn(path, tree) : tree
 }
 
-function flatten(tree) {
-  const flat = new Map()
-  mapLeaves(tree, (p, v) => flat.set(p, v))
+// path -> leaf for every non-object leaf (null included), in mapLeaves' path format.
+function flatten(tree, path = '', flat = new Map()) {
+  if (Array.isArray(tree)) tree.forEach((v, i) => flatten(v, `${path}[${i}]`, flat))
+  else if (tree !== null && typeof tree === 'object') {
+    for (const key of Object.keys(tree)) flatten(tree[key], path ? `${path}.${key}` : key, flat)
+  } else if (path) flat.set(path, tree)
   return flat
 }
 
@@ -281,6 +284,7 @@ function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
       console.warn('Warning: shallow clone; git history may not reach the original translations')
     }
   } catch {
+    console.warn(`Warning: no git history for ${relTarget}; its keys have no known source`)
     return null
   }
   const blobs = readBlobs(
@@ -290,6 +294,8 @@ function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
   const sources = new Map()
   let prev = new Map()
   for (let i = 0; i < commits.length; i++) {
+    // A commit where the locale is missing or invalid JSON says nothing about its keys.
+    if (blobs[2 * i] === null) continue
     const flatTarget = flatten(blobs[2 * i])
     const flatEn = flatten(blobs[2 * i + 1])
     for (const [p, v] of flatTarget) {
@@ -301,6 +307,28 @@ function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
   }
   const current = JSON.parse(readFileSync(committedPath, 'utf8'))
   return mapLeaves(current, (p, v) => (prev.get(p) === v ? (sources.get(p) ?? null) : null))
+}
+
+// Per key of `committed`, the hash of the English it was translated from: the committed
+// {target}.source-hashes.json entry, or (for a key the map lacks, or with no map) the
+// git-history derivation. null means unknown, so the key is retranslated.
+async function loadReference({ target, rootDir, localesDir, committed }) {
+  const map = await readJsonIfExists(resolve(localesDir, `${target}.source-hashes.json`))
+  const recorded = flatten(map)
+  let derived = null
+  let fromHistory = 0
+  const reference = mapLeaves(committed, (p) => {
+    if (recorded.has(p)) return recorded.get(p)
+    derived ??= flatten(deriveSourceHashes({ target, rootDir, localesDir }))
+    fromHistory++
+    return derived.get(p) ?? null
+  })
+  if (!map)
+    console.log(`No ${target}.source-hashes.json; derived each key's source from git history`)
+  else if (fromHistory > 0) {
+    console.log(`${fromHistory} key(s) missing from ${target}.source-hashes.json; used git history`)
+  }
+  return reference
 }
 
 async function readJsonIfExists(path) {
@@ -358,7 +386,6 @@ async function runAutoTranslate({
   const draftPath = resolve(localesDir, `${target}.draft.json`)
   const hashPath = resolve(localesDir, `${target}.hashes.json`)
   const committedPath = resolve(localesDir, `${target}.json`)
-  const sourceHashPath = resolve(localesDir, `${target}.source-hashes.json`)
 
   const draft = await readJsonIfExists(draftPath)
   const candidates = []
@@ -367,18 +394,8 @@ async function runAutoTranslate({
   } else {
     const committed = await readJsonIfExists(committedPath)
     if (committed) {
-      let reference = await readJsonIfExists(sourceHashPath)
-      if (reference) {
-        console.log(`Reusing ${target}.json where ${target}.source-hashes.json matches en.json`)
-      } else {
-        reference = deriveSourceHashes({ target, rootDir, localesDir })
-        if (reference) {
-          console.log(`No ${target}.source-hashes.json; derived each key's source from git history`)
-        } else {
-          console.warn(`Warning: no source record for ${target}.json; not reusing it`)
-        }
-      }
-      if (reference) candidates.push({ value: committed, hashes: reference })
+      const reference = await loadReference({ target, rootDir, localesDir, committed })
+      candidates.push({ value: committed, hashes: reference })
     }
     if (draft) {
       const draftHashes = await readJsonIfExists(hashPath)
@@ -457,43 +474,65 @@ async function acceptDraft({ target, localesDir = LOCALES }) {
 
 // Record that the committed translation of each key in `keys` was made from today's
 // English (a hand translation). Other keys keep their recorded source.
-async function markCurrent({ target, keys, localesDir = LOCALES }) {
+async function markCurrent({ target, keys, rootDir = ROOT, localesDir = LOCALES }) {
   checkTarget(target)
   const source = JSON.parse(await readFile(resolve(localesDir, 'en.json'), 'utf8'))
-  const committed = flatten(await readJsonIfExists(resolve(localesDir, `${target}.json`)))
+  const committedTree = await readJsonIfExists(resolve(localesDir, `${target}.json`))
+  if (!committedTree) throw new Error(`No ${target}.json`)
+  const committed = flatten(committedTree)
+  const sourceFlat = flatten(source)
+  for (const k of keys) {
+    if (typeof sourceFlat.get(k) !== 'string') throw new Error(`Not a string key in en.json: ${k}`)
+    if (typeof committed.get(k) !== 'string') throw new Error(`${target}.json has no ${k}`)
+  }
   const mapPath = resolve(localesDir, `${target}.source-hashes.json`)
-  const recorded = flatten(await readJsonIfExists(mapPath))
+  const recorded = flatten(
+    await loadReference({ target, rootDir, localesDir, committed: committedTree })
+  )
   const wanted = new Set(keys)
-  const updated = mapLeaves(source, (p, v) => {
-    if (!wanted.has(p)) return recorded.get(p) ?? null
-    if (typeof committed.get(p) !== 'string') throw new Error(`${target}.json has no ${p}`)
-    wanted.delete(p)
-    return sha(v)
-  })
-  if (wanted.size > 0) throw new Error(`Not in en.json: ${[...wanted].join(', ')}`)
+  const updated = mapLeaves(source, (p, v) => (wanted.has(p) ? sha(v) : (recorded.get(p) ?? null)))
   await writeJson(mapPath, updated)
   console.log(`Recorded ${keys.length} key(s) of ${target}.json as translated from today's en.json`)
 }
 
+const USAGE =
+  'Usage: node scripts/auto-translate.mjs --target {es|ja|zh} [--fresh] [--dry-run] | --accept | --mark-current k1,k2 | --bootstrap-source-hashes'
+
+// Strict: an unknown or misspelt flag is an error (a typo must not start a real run), and
+// the write-only modes refuse --dry-run / --fresh rather than silently ignoring them.
+function parseArgs(argv) {
+  const opts = { target: null, mode: 'translate', keys: [], fresh: false, dryRun: false }
+  const modes = []
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--target') opts.target = argv[++i]
+    else if (a === '--fresh') opts.fresh = true
+    else if (a === '--dry-run') opts.dryRun = true
+    else if (a === '--accept') modes.push('accept')
+    else if (a === '--bootstrap-source-hashes') modes.push('bootstrap')
+    else if (a === '--mark-current') {
+      modes.push('mark-current')
+      opts.keys = (argv[++i] || '').split(',').filter(Boolean)
+      if (opts.keys.length === 0) throw new Error('--mark-current needs a comma-separated key list')
+    } else throw new Error(`Unknown argument: ${a}\n${USAGE}`)
+  }
+  if (!opts.target) throw new Error(USAGE)
+  checkTarget(opts.target)
+  if (modes.length > 1) throw new Error(`Choose one of --${modes.join(', --')}`)
+  if (modes.length === 1) {
+    opts.mode = modes[0]
+    if (opts.dryRun || opts.fresh) {
+      throw new Error(`--${opts.mode} writes files; it does not take --dry-run or --fresh`)
+    }
+  }
+  return opts
+}
+
 async function main() {
-  const args = process.argv.slice(2)
-  const targetIdx = args.indexOf('--target')
-  if (targetIdx === -1 || !args[targetIdx + 1]) {
-    console.error(
-      'Usage: node scripts/auto-translate.mjs --target {es|ja|zh} [--fresh] [--dry-run] [--accept] [--mark-current k1,k2] [--bootstrap-source-hashes]'
-    )
-    process.exit(1)
-  }
-  const target = args[targetIdx + 1]
-  checkTarget(target)
-  if (args.includes('--accept')) return acceptDraft({ target })
-  const markIdx = args.indexOf('--mark-current')
-  if (markIdx !== -1) {
-    const keys = (args[markIdx + 1] || '').split(',').filter(Boolean)
-    if (keys.length === 0) throw new Error('--mark-current needs a comma-separated key list')
-    return markCurrent({ target, keys })
-  }
-  if (args.includes('--bootstrap-source-hashes')) {
+  const { target, mode, keys, fresh, dryRun } = parseArgs(process.argv.slice(2))
+  if (mode === 'accept') return acceptDraft({ target })
+  if (mode === 'mark-current') return markCurrent({ target, keys })
+  if (mode === 'bootstrap') {
     const derived = deriveSourceHashes({ target })
     if (!derived) throw new Error(`No git history for ${target}.json`)
     const path = resolve(LOCALES, `${target}.source-hashes.json`)
@@ -501,11 +540,7 @@ async function main() {
     console.log(`Wrote ${path}`)
     return
   }
-  await runAutoTranslate({
-    target,
-    fresh: args.includes('--fresh'),
-    dryRun: args.includes('--dry-run')
-  })
+  await runAutoTranslate({ target, fresh, dryRun })
 }
 
 const invokedDirectly =
@@ -528,5 +563,6 @@ export {
   deriveSourceHashes,
   runAutoTranslate,
   acceptDraft,
-  markCurrent
+  markCurrent,
+  parseArgs
 }
