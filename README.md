@@ -137,10 +137,12 @@ Copy `i18n/locales/en.json` to `i18n/locales/{code}.json` and translate every va
 Requires [Ollama](https://ollama.com) installed and `qwen2.5:7b-instruct` pulled.
 
 ```bash
-node scripts/auto-translate.mjs --target {es|ja|zh}
+node scripts/auto-translate.mjs --target {es|ja|zh} --dry-run  # list the keys that need work
+node scripts/auto-translate.mjs --target {es|ja|zh}            # write the draft
+node scripts/auto-translate.mjs --target {ja|zh} --accept      # promote the reviewed draft
 ```
 
-The script walks `en.json` recursively, calls Qwen for each string, validates that every placeholder survived the round-trip, retries up to 3× on failure, and writes a gitignored `{target}.draft.json`. Diff the draft against your committed locale before promoting it. Quality varies by language: Spanish is hand-authored; Mandarin needed ~15 surgical fixes on top of the draft; Japanese needed substantial rewrites because Qwen-7B mixed CJK scripts and leaked tokens from other languages.
+The script walks `en.json` recursively, calls Qwen for each string, validates that every placeholder survived the round-trip, retries up to 3× on failure, and writes a gitignored `{target}.draft.json`. It translates only keys whose English changed since their translation was made: the committed `{target}.source-hashes.json` records, per key, a hash of the English each translation came from (like gettext's `#| msgid`). Diff the draft against your committed locale, then promote it with `--accept`, which also updates that record. Quality varies by language: Spanish is hand-authored; Mandarin needed ~15 surgical fixes on top of the draft; Japanese needed substantial rewrites because Qwen-7B mixed CJK scripts and leaked tokens from other languages.
 
 ### 3. Register the locale
 

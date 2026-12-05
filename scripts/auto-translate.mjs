@@ -1,20 +1,31 @@
 #!/usr/bin/env node
 // Translate i18n/locales/en.json into a target locale via local Ollama + Qwen2.5.
 // Usage:
-//   node scripts/auto-translate.mjs --target {es|ja|zh}
-//   node scripts/auto-translate.mjs --target {es|ja|zh} --dry-run
-//   node scripts/auto-translate.mjs --target es --fresh   # ignore existing draft, retranslate everything
-// Outputs i18n/locales/{target}.draft.json plus a {target}.hashes.json source-hash map.
-// Incremental: re-running fills in missing keys AND re-translates any key whose English
-// source changed (detected via the hash map); unchanged keys are reused untouched.
-// A missing draft, or one behind the committed {target}.json, is seeded from {target}.json with
-// hashes from origin/main's en.json; a refused draft is kept as {target}.stale.draft.json.
-// To verify an existing locale, run --fresh and diff against the committed file.
+//   node scripts/auto-translate.mjs --target {es|ja|zh}            # incremental draft
+//   node scripts/auto-translate.mjs --target {es|ja|zh} --dry-run  # list keys, write nothing
+//   node scripts/auto-translate.mjs --target ja --fresh            # retranslate everything
+//   node scripts/auto-translate.mjs --target ja --accept           # promote the reviewed draft
+//   node scripts/auto-translate.mjs --target ja --mark-current hero.title,nav.home  # hand-translated
+//   node scripts/auto-translate.mjs --target ja --bootstrap-source-hashes
+//
+// Files in i18n/locales/:
+//   {target}.json                committed translation
+//   {target}.source-hashes.json  committed: per key, the hash of the English that the
+//                                committed value was translated FROM (gettext's `#| msgid`)
+//   {target}.draft.json          gitignored: the draft this script writes
+//   {target}.hashes.json         gitignored: per key, the English each draft value came from
+//   {target}.backup-*.draft.json gitignored: a draft kept before any of its values was dropped
+//
+// Each key is taken from the first source whose recorded English matches today's en.json:
+// the committed {target}.json, then the draft, else it is translated. With no committed
+// map, the sources are derived per key from git history (en.json at the commit that last
+// changed that key's translation); an uncommitted edit has no known source.
+// --accept copies the draft to {target}.json and its hash map to {target}.source-hashes.json.
 
 import { execFileSync } from 'node:child_process'
+import { constants as fsConstants, existsSync, readFileSync } from 'node:fs'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
@@ -101,140 +112,6 @@ function hashTree(source) {
   return source
 }
 
-// Reuse an existing translation only when it exists AND the English source that
-// produced it is unchanged. With no hash map yet (legacy/bootstrap run) we trust
-// the existing draft so we never discard good translations on the upgrade run.
-function shouldReuse({ existingValue, existingHash, sourceString, haveHashes }) {
-  if (existingValue == null) return false
-  if (!haveHashes) return true
-  return existingHash === sha(sourceString)
-}
-
-const failures = []
-let haveHashes = false
-
-async function translate(source, targetLang, path) {
-  let lastResult = null
-  let lastReason = null
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    let result
-    try {
-      result = await callOllama(source, targetLang)
-    } catch (err) {
-      console.warn(`  ${path} attempt ${attempt} HTTP error: ${err.message}`)
-      if (attempt === 3) {
-        failures.push({ path, source, reason: `HTTP error: ${err.message}` })
-        return source
-      }
-      continue
-    }
-    const reason = validate(source, result)
-    if (!reason) return result
-    lastResult = result
-    lastReason = reason
-    console.warn(`  ${path} attempt ${attempt} rejected (${reason}); retrying`)
-  }
-  failures.push({ path, source, qwen: lastResult, reason: lastReason })
-  console.warn(`  ${path} ALL retries failed — keeping English source as placeholder`)
-  return source
-}
-
-function shortPreview(s) {
-  const flat = s.replace(/\s+/g, ' ').slice(0, 70)
-  return flat.length < s.length ? `${flat}...` : flat
-}
-
-async function walk(source, existing, existingHashes, targetLang, path, opts = {}) {
-  const {
-    haveHashes: useHashes = haveHashes,
-    translateFn = translate,
-    dryRun = false,
-    translatedPaths = [],
-    reusedCounter = { count: 0 }
-  } = opts
-  const nextOpts = {
-    haveHashes: useHashes,
-    translateFn,
-    dryRun,
-    translatedPaths,
-    reusedCounter
-  }
-
-  if (Array.isArray(source)) {
-    const out = []
-    for (let i = 0; i < source.length; i++) {
-      const childPath = `${path}[${i}]`
-      const existingItem = Array.isArray(existing) ? existing[i] : undefined
-      const existingItemHash = Array.isArray(existingHashes) ? existingHashes[i] : undefined
-      if (typeof source[i] === 'string') {
-        if (
-          shouldReuse({
-            existingValue: existingItem,
-            existingHash: existingItemHash,
-            sourceString: source[i],
-            haveHashes: useHashes
-          })
-        ) {
-          reusedCounter.count++
-          out.push(existingItem)
-        } else if (dryRun) {
-          translatedPaths.push(childPath)
-          console.log(`  [dry-run] would translate ${childPath}`)
-          out.push(source[i])
-        } else {
-          translatedPaths.push(childPath)
-          const result = await translateFn(source[i], targetLang, childPath)
-          console.log(`  ${childPath} → ${shortPreview(result)}`)
-          out.push(result)
-        }
-      } else {
-        out.push(
-          await walk(source[i], existingItem, existingItemHash, targetLang, childPath, nextOpts)
-        )
-      }
-    }
-    return out
-  }
-  if (typeof source === 'object' && source !== null) {
-    const out = {}
-    for (const key of Object.keys(source)) {
-      const childPath = path ? `${path}.${key}` : key
-      out[key] = await walk(
-        source[key],
-        existing?.[key],
-        existingHashes?.[key],
-        targetLang,
-        childPath,
-        nextOpts
-      )
-    }
-    return out
-  }
-  if (typeof source === 'string') {
-    if (
-      shouldReuse({
-        existingValue: existing,
-        existingHash: existingHashes,
-        sourceString: source,
-        haveHashes: useHashes
-      })
-    ) {
-      reusedCounter.count++
-      return existing
-    }
-    if (dryRun) {
-      translatedPaths.push(path)
-      console.log(`  [dry-run] would translate ${path}`)
-      return source
-    }
-    translatedPaths.push(path)
-    const result = await translateFn(source, targetLang, path)
-    console.log(`  ${path} → ${shortPreview(result)}`)
-    return result
-  }
-  return source
-}
-
 async function pingOllama() {
   try {
     const res = await fetch(`${OLLAMA_HOST}/api/tags`)
@@ -249,67 +126,221 @@ async function pingOllama() {
   }
 }
 
-function readOriginMainEnglish(rootDir = ROOT) {
-  for (const ref of ['origin/main:i18n/locales/en.json', 'HEAD:i18n/locales/en.json']) {
+// Returns the translation, or null when every attempt failed (the caller keeps English).
+async function translate(source, targetLang, path) {
+  let lastResult = null
+  let lastReason = null
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    let result
     try {
-      const raw = execFileSync('git', ['-C', rootDir, 'show', ref], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe']
-      })
-      return JSON.parse(raw)
-    } catch {
-      // try next ref
+      result = await callOllama(source, targetLang)
+    } catch (err) {
+      console.warn(`  ${path} attempt ${attempt} HTTP error: ${err.message}`)
+      lastReason = `HTTP error: ${err.message}`
+      continue
     }
+    const reason = validate(source, result)
+    if (!reason) return result
+    lastResult = result
+    lastReason = reason
+    console.warn(`  ${path} attempt ${attempt} rejected (${reason}); retrying`)
   }
+  console.warn(`  ${path} failed: ${lastReason}`)
+  if (lastResult) console.warn(`      qwen output: ${shortPreview(lastResult)}`)
   return null
 }
 
-function isDraftStale({ draft, hashes, committedTarget, originEnHashes, currentEn }) {
-  if (Array.isArray(committedTarget)) {
-    if (!Array.isArray(draft) || draft.length < committedTarget.length) return true
-    for (let i = 0; i < committedTarget.length; i++) {
-      if (
-        isDraftStale({
-          draft: draft[i],
-          hashes: Array.isArray(hashes) ? hashes[i] : undefined,
-          committedTarget: committedTarget[i],
-          originEnHashes: Array.isArray(originEnHashes) ? originEnHashes[i] : undefined,
-          currentEn: Array.isArray(currentEn) ? currentEn[i] : undefined
-        })
-      ) {
-        return true
-      }
+function shortPreview(s) {
+  const flat = s.replace(/\s+/g, ' ').slice(0, 70)
+  return flat.length < s.length ? `${flat}...` : flat
+}
+
+function child(tree, key) {
+  return tree !== null && typeof tree === 'object' ? tree[key] : undefined
+}
+
+// Visit every string leaf with the path format the run reports (`a.b`, `list[0]`).
+// Returns a copy of `tree` with each string leaf replaced by fn(path, leaf).
+function mapLeaves(tree, fn, path = '') {
+  if (Array.isArray(tree)) return tree.map((v, i) => mapLeaves(v, fn, `${path}[${i}]`))
+  if (tree !== null && typeof tree === 'object') {
+    const out = {}
+    for (const key of Object.keys(tree)) {
+      out[key] = mapLeaves(tree[key], fn, path ? `${path}.${key}` : key)
     }
-    return false
+    return out
   }
-  if (committedTarget !== null && typeof committedTarget === 'object') {
-    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return true
-    for (const key of Object.keys(committedTarget)) {
-      if (
-        isDraftStale({
-          draft: draft[key],
-          hashes: hashes?.[key],
-          committedTarget: committedTarget[key],
-          originEnHashes: originEnHashes?.[key],
-          currentEn: currentEn?.[key]
-        })
-      ) {
-        return true
-      }
+  return typeof tree === 'string' ? fn(path, tree) : tree
+}
+
+function flatten(tree) {
+  const flat = new Map()
+  mapLeaves(tree, (p, v) => flat.set(p, v))
+  return flat
+}
+
+// Walk en.json. Each leaf takes the first candidate ({ value, hashes }) whose recorded
+// source hash equals the hash of today's English; otherwise it is translated.
+// Returns [value, hash]: hash is null for a key whose translation failed.
+async function walk(source, candidates, path, ctx) {
+  if (Array.isArray(source) || (source !== null && typeof source === 'object')) {
+    const isArray = Array.isArray(source)
+    const value = isArray ? [] : {}
+    const hash = isArray ? [] : {}
+    for (const key of Object.keys(source)) {
+      const k = isArray ? Number(key) : key
+      const childPath = isArray ? `${path}[${k}]` : path ? `${path}.${k}` : k
+      const next = candidates.map((c) => ({ value: child(c.value, k), hashes: child(c.hashes, k) }))
+      ;[value[k], hash[k]] = await walk(source[k], next, childPath, ctx)
     }
-    return false
+    return [value, hash]
   }
-  if (typeof committedTarget === 'string') {
-    if (draft == null) return true
-    if (typeof originEnHashes === 'string') {
-      if (typeof hashes !== 'string') return true
-      const currentHash = typeof currentEn === 'string' ? sha(currentEn) : null
-      if (hashes !== originEnHashes && hashes !== currentHash) return true
-      // Same English as origin/main but another translation: the committed file was edited later.
-      if (hashes === originEnHashes && draft !== committedTarget) return true
+  if (typeof source !== 'string') return [source, source]
+
+  const h = sha(source)
+  for (const c of candidates) {
+    if (typeof c.value === 'string' && c.hashes === h) {
+      ctx.reused++
+      return [c.value, h]
     }
   }
-  return false
+  ctx.translatedPaths.push(path)
+  if (ctx.dryRun) {
+    console.log(`  [dry-run] would translate ${path}`)
+    return [source, h]
+  }
+  const result = await ctx.translateFn(source, ctx.target, path)
+  if (result == null) {
+    ctx.failedPaths.push(path)
+    return [source, null]
+  }
+  console.log(`  ${path} → ${shortPreview(result)}`)
+  return [result, h]
+}
+
+// Draft string leaves the new output does not keep (each one is lost unless backed up).
+function countDiscarded(draft, out) {
+  if (typeof draft === 'string') return out === draft ? 0 : 1
+  if (draft === null || typeof draft !== 'object') return 0
+  let n = 0
+  for (const key of Object.keys(draft)) n += countDiscarded(draft[key], child(out, key))
+  return n
+}
+
+function git(rootDir, args, input) {
+  return execFileSync('git', ['-C', rootDir, ...args], {
+    input,
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe']
+  })
+}
+
+// Read many `<rev>:<path>` blobs through one `git cat-file --batch` process.
+// Returns one parsed JSON value (or null when missing/unparseable) per spec.
+function readBlobs(rootDir, specs) {
+  if (specs.length === 0) return []
+  const buf = git(rootDir, ['cat-file', '--batch'], specs.join('\n') + '\n')
+  const out = []
+  let pos = 0
+  for (let i = 0; i < specs.length; i++) {
+    const nl = buf.indexOf(10, pos)
+    const header = buf.toString('utf8', pos, nl).split(' ')
+    pos = nl + 1
+    if (header[1] !== 'blob') {
+      out.push(null)
+      continue
+    }
+    const size = Number(header[2])
+    try {
+      out.push(JSON.parse(buf.toString('utf8', pos, pos + size)))
+    } catch {
+      out.push(null)
+    }
+    pos += size + 1
+  }
+  return out
+}
+
+// Per key, the hash of the English that the current {target}.json value was translated
+// from: en.json at the commit that last changed that key's translation. A value that
+// differs from the last committed one (an uncommitted edit) gets null. Returns null when
+// git history is unavailable.
+function deriveSourceHashes({ target, rootDir = ROOT, localesDir = LOCALES }) {
+  const committedPath = resolve(localesDir, `${target}.json`)
+  if (!existsSync(committedPath)) return null
+  const toGit = (p) => relative(rootDir, p).split(sep).join('/')
+  const relTarget = toGit(committedPath)
+  const relEn = toGit(resolve(localesDir, 'en.json'))
+  let commits
+  try {
+    commits = git(rootDir, ['log', '--format=%H', '--reverse', '--', relTarget])
+      .toString('utf8')
+      .split('\n')
+      .filter(Boolean)
+    if (git(rootDir, ['rev-parse', '--is-shallow-repository']).toString().trim() === 'true') {
+      console.warn('Warning: shallow clone; git history may not reach the original translations')
+    }
+  } catch {
+    return null
+  }
+  const blobs = readBlobs(
+    rootDir,
+    commits.flatMap((c) => [`${c}:${relTarget}`, `${c}:${relEn}`])
+  )
+  const sources = new Map()
+  let prev = new Map()
+  for (let i = 0; i < commits.length; i++) {
+    const flatTarget = flatten(blobs[2 * i])
+    const flatEn = flatten(blobs[2 * i + 1])
+    for (const [p, v] of flatTarget) {
+      if (prev.get(p) === v) continue
+      const en = flatEn.get(p)
+      sources.set(p, typeof en === 'string' ? sha(en) : null)
+    }
+    prev = flatTarget
+  }
+  const current = JSON.parse(readFileSync(committedPath, 'utf8'))
+  return mapLeaves(current, (p, v) => (prev.get(p) === v ? (sources.get(p) ?? null) : null))
+}
+
+async function readJsonIfExists(path) {
+  return existsSync(path) ? JSON.parse(await readFile(path, 'utf8')) : null
+}
+
+// Written through the repo's Prettier config, so a committed file passes `make lint`.
+async function writeJson(path, value) {
+  let text = JSON.stringify(value, null, 2) + '\n'
+  try {
+    const prettier = await import('prettier')
+    const options = (await prettier.resolveConfig(path)) || {}
+    text = await prettier.format(text, { ...options, filepath: path })
+  } catch (err) {
+    console.warn(`Warning: Prettier unavailable (${err.message}); wrote plain JSON`)
+  }
+  await writeFile(path, text, 'utf8')
+}
+
+// Copy the draft to a new timestamped name; never overwrite an earlier backup.
+async function backupDraft(draftPath, localesDir, target) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  for (let n = 0; ; n++) {
+    const name = `${target}.backup-${stamp}${n ? `-${n}` : ''}.draft.json`
+    const backupPath = resolve(localesDir, name)
+    try {
+      await copyFile(draftPath, backupPath, fsConstants.COPYFILE_EXCL)
+      return backupPath
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err
+    }
+  }
+}
+
+function checkTarget(target) {
+  if (!LANG_NAMES[target]) {
+    throw new Error(
+      `Unknown target: ${target}. Choose one of ${Object.keys(LANG_NAMES).join(', ')}`
+    )
+  }
 }
 
 async function runAutoTranslate({
@@ -320,124 +351,128 @@ async function runAutoTranslate({
   localesDir = LOCALES,
   translateFn = null
 }) {
-  if (!LANG_NAMES[target]) {
-    throw new Error(
-      `Unknown target: ${target}. Choose one of ${Object.keys(LANG_NAMES).join(', ')}`
-    )
-  }
-  if (!dryRun && !translateFn) {
-    await pingOllama()
-  }
+  checkTarget(target)
+  if (!dryRun && !translateFn) await pingOllama()
 
   const source = JSON.parse(await readFile(resolve(localesDir, 'en.json'), 'utf8'))
   const draftPath = resolve(localesDir, `${target}.draft.json`)
   const hashPath = resolve(localesDir, `${target}.hashes.json`)
   const committedPath = resolve(localesDir, `${target}.json`)
+  const sourceHashPath = resolve(localesDir, `${target}.source-hashes.json`)
 
-  let existing = null
-  let existingHashes = null
-  let useHashes = false
-  let mode = 'initial'
-
-  if (!fresh) {
-    const committedTarget = existsSync(committedPath)
-      ? JSON.parse(await readFile(committedPath, 'utf8'))
-      : null
-    const originEn = committedTarget ? readOriginMainEnglish(rootDir) : null
-    const originEnHashes = originEn ? hashTree(originEn) : null
-
-    if (existsSync(draftPath)) {
-      const draft = JSON.parse(await readFile(draftPath, 'utf8'))
-      const hashes = existsSync(hashPath) ? JSON.parse(await readFile(hashPath, 'utf8')) : null
-      if (
-        committedTarget &&
-        isDraftStale({ draft, hashes, committedTarget, originEnHashes, currentEn: source })
-      ) {
-        console.log(
-          `Refusing stale ${target}.draft.json (behind ${target}.json / origin/main); seeding from ${target}.json and origin/main en.json`
-        )
-        existing = committedTarget
-        existingHashes = originEnHashes
-        useHashes = Boolean(originEnHashes)
-        mode = 'seeded-stale-refused'
+  const draft = await readJsonIfExists(draftPath)
+  const candidates = []
+  if (fresh) {
+    console.log(`--fresh: retranslating every key`)
+  } else {
+    const committed = await readJsonIfExists(committedPath)
+    if (committed) {
+      let reference = await readJsonIfExists(sourceHashPath)
+      if (reference) {
+        console.log(`Reusing ${target}.json where ${target}.source-hashes.json matches en.json`)
       } else {
-        existing = draft
-        existingHashes = hashes
-        useHashes = Boolean(hashes)
-        mode = 'resumed'
-        if (useHashes) {
-          console.log(
-            `Resuming from ${target}.draft.json (re-translating only missing keys + keys whose English source changed)`
-          )
+        reference = deriveSourceHashes({ target, rootDir, localesDir })
+        if (reference) {
+          console.log(`No ${target}.source-hashes.json; derived each key's source from git history`)
         } else {
-          console.log(
-            `Resuming from ${target}.draft.json (no ${target}.hashes.json yet — reusing every present key and writing the hash map so future runs detect source edits)`
-          )
+          console.warn(`Warning: no source record for ${target}.json; not reusing it`)
         }
       }
-    } else if (committedTarget) {
-      console.log(`Seeding ${target}.draft.json from ${target}.json and origin/main en.json`)
-      existing = committedTarget
-      existingHashes = originEnHashes
-      useHashes = Boolean(originEnHashes)
-      mode = 'seeded'
+      if (reference) candidates.push({ value: committed, hashes: reference })
     }
-  } else {
-    mode = 'fresh'
-    console.log(`--fresh: ignoring any existing ${target}.draft.json`)
+    if (draft) {
+      const draftHashes = await readJsonIfExists(hashPath)
+      if (draftHashes) candidates.push({ value: draft, hashes: draftHashes })
+      else
+        console.warn(`Warning: ${target}.draft.json has no ${target}.hashes.json; not reusing it`)
+    }
   }
 
   console.log(
     `${dryRun ? '[dry-run] Checking' : 'Translating'} en → ${LANG_NAMES[target]} via ${MODEL}\n`
   )
-  const translatedPaths = []
-  const reusedCounter = { count: 0 }
-  const start = Date.now()
-  const out = await walk(source, existing, existingHashes, target, '', {
-    haveHashes: useHashes,
-    translateFn: translateFn || translate,
+  const ctx = {
+    target,
     dryRun,
-    translatedPaths,
-    reusedCounter
-  })
-  const elapsedSec = ((Date.now() - start) / 1000).toFixed(1)
+    translateFn: translateFn || translate,
+    translatedPaths: [],
+    failedPaths: [],
+    reused: 0
+  }
+  const start = Date.now()
+  const [out, outHashes] = await walk(source, candidates, '', ctx)
+  const result = {
+    translatedPaths: ctx.translatedPaths,
+    failedPaths: ctx.failedPaths,
+    reusedCount: ctx.reused,
+    out,
+    backupPath: null
+  }
 
   if (dryRun) {
     console.log(
-      `\nDry run: ${translatedPaths.length} key(s) would be translated, ${reusedCounter.count} reused.`
+      `\nDry run: ${ctx.translatedPaths.length} key(s) would be translated, ${ctx.reused} reused.`
     )
-    return { mode, translatedPaths, reusedCount: reusedCounter.count, out }
+    return result
   }
 
-  if (mode === 'seeded-stale-refused') {
-    const backupPath = resolve(localesDir, `${target}.stale.draft.json`)
-    await copyFile(draftPath, backupPath)
-    console.log(`Kept the refused draft as ${backupPath}`)
+  const discarded = draft ? countDiscarded(draft, out) : 0
+  if (discarded > 0) {
+    result.backupPath = await backupDraft(draftPath, localesDir, target)
+    console.log(`Kept the previous draft (${discarded} value(s) replaced) as ${result.backupPath}`)
   }
-  await writeFile(draftPath, JSON.stringify(out, null, 2) + '\n', 'utf8')
-  await writeFile(hashPath, JSON.stringify(hashTree(source), null, 2) + '\n', 'utf8')
+  await writeJson(draftPath, out)
+  await writeJson(hashPath, outHashes)
   console.log(`\nWrote ${draftPath}`)
   console.log(`Wrote ${hashPath}`)
-  console.log(`Elapsed: ${elapsedSec}s`)
-
-  if (failures.length > 0) {
-    console.log(`\n${failures.length} key(s) kept English as a placeholder (manual review needed):`)
-    for (const f of failures) {
-      console.log(`  - ${f.path}: ${f.reason}`)
-      if (f.qwen) console.log(`      qwen output: ${shortPreview(f.qwen)}`)
-    }
-  } else {
-    console.log(`\nAll keys translated cleanly.`)
+  console.log(
+    `Translated ${ctx.translatedPaths.length}, reused ${ctx.reused} in ${((Date.now() - start) / 1000).toFixed(1)}s`
+  )
+  if (ctx.failedPaths.length > 0) {
+    console.log(`\n${ctx.failedPaths.length} key(s) kept English and will be retried next run:`)
+    for (const p of ctx.failedPaths) console.log(`  - ${p}`)
   }
+  console.log(`\nReview: diff ${committedPath} ${draftPath}`)
+  console.log(`Then promote: node scripts/auto-translate.mjs --target ${target} --accept`)
+  return result
+}
 
-  if (existsSync(committedPath)) {
-    console.log(`\nVerify by diffing against your committed file:`)
-    console.log(`  diff ${committedPath} ${draftPath}`)
-  } else {
-    console.log(`\nReview the draft, then promote to ${target}.json when satisfied.`)
+// Promote the reviewed draft: {target}.json <- draft, {target}.source-hashes.json <- its hashes.
+async function acceptDraft({ target, localesDir = LOCALES }) {
+  checkTarget(target)
+  if (target === 'es') {
+    throw new Error('es.json is hand-authored; never promote a machine draft over it')
   }
+  const draft = await readJsonIfExists(resolve(localesDir, `${target}.draft.json`))
+  if (!draft) throw new Error(`No ${target}.draft.json to accept`)
+  const hashes = await readJsonIfExists(resolve(localesDir, `${target}.hashes.json`))
+  if (!hashes) throw new Error(`${target}.draft.json has no ${target}.hashes.json; rerun the draft`)
+  await writeJson(resolve(localesDir, `${target}.json`), draft)
+  await writeJson(resolve(localesDir, `${target}.source-hashes.json`), hashes)
+  const unknown = []
+  mapLeaves(hashes, (p, v) => v === null && unknown.push(p))
+  console.log(`Promoted ${target}.draft.json to ${target}.json and recorded its sources`)
+  if (unknown.length) console.log(`Still English, retried next run: ${unknown.join(', ')}`)
+}
 
-  return { mode, translatedPaths, reusedCount: reusedCounter.count, out }
+// Record that the committed translation of each key in `keys` was made from today's
+// English (a hand translation). Other keys keep their recorded source.
+async function markCurrent({ target, keys, localesDir = LOCALES }) {
+  checkTarget(target)
+  const source = JSON.parse(await readFile(resolve(localesDir, 'en.json'), 'utf8'))
+  const committed = flatten(await readJsonIfExists(resolve(localesDir, `${target}.json`)))
+  const mapPath = resolve(localesDir, `${target}.source-hashes.json`)
+  const recorded = flatten(await readJsonIfExists(mapPath))
+  const wanted = new Set(keys)
+  const updated = mapLeaves(source, (p, v) => {
+    if (!wanted.has(p)) return recorded.get(p) ?? null
+    if (typeof committed.get(p) !== 'string') throw new Error(`${target}.json has no ${p}`)
+    wanted.delete(p)
+    return sha(v)
+  })
+  if (wanted.size > 0) throw new Error(`Not in en.json: ${[...wanted].join(', ')}`)
+  await writeJson(mapPath, updated)
+  console.log(`Recorded ${keys.length} key(s) of ${target}.json as translated from today's en.json`)
 }
 
 async function main() {
@@ -445,19 +480,32 @@ async function main() {
   const targetIdx = args.indexOf('--target')
   if (targetIdx === -1 || !args[targetIdx + 1]) {
     console.error(
-      'Usage: node scripts/auto-translate.mjs --target {es|ja|zh} [--fresh] [--dry-run]'
+      'Usage: node scripts/auto-translate.mjs --target {es|ja|zh} [--fresh] [--dry-run] [--accept] [--mark-current k1,k2] [--bootstrap-source-hashes]'
     )
     process.exit(1)
   }
   const target = args[targetIdx + 1]
-  const fresh = args.includes('--fresh')
-  const dryRun = args.includes('--dry-run')
-  if (!LANG_NAMES[target]) {
-    console.error(`Unknown target: ${target}. Choose one of ${Object.keys(LANG_NAMES).join(', ')}`)
-    process.exit(1)
+  checkTarget(target)
+  if (args.includes('--accept')) return acceptDraft({ target })
+  const markIdx = args.indexOf('--mark-current')
+  if (markIdx !== -1) {
+    const keys = (args[markIdx + 1] || '').split(',').filter(Boolean)
+    if (keys.length === 0) throw new Error('--mark-current needs a comma-separated key list')
+    return markCurrent({ target, keys })
   }
-
-  await runAutoTranslate({ target, fresh, dryRun })
+  if (args.includes('--bootstrap-source-hashes')) {
+    const derived = deriveSourceHashes({ target })
+    if (!derived) throw new Error(`No git history for ${target}.json`)
+    const path = resolve(LOCALES, `${target}.source-hashes.json`)
+    await writeJson(path, derived)
+    console.log(`Wrote ${path}`)
+    return
+  }
+  await runAutoTranslate({
+    target,
+    fresh: args.includes('--fresh'),
+    dryRun: args.includes('--dry-run')
+  })
 }
 
 const invokedDirectly =
@@ -470,4 +518,15 @@ if (invokedDirectly) {
   })
 }
 
-export { sha, hashTree, shouldReuse, walk, validate, placeholders, isDraftStale, runAutoTranslate }
+export {
+  sha,
+  hashTree,
+  walk,
+  validate,
+  placeholders,
+  mapLeaves,
+  deriveSourceHashes,
+  runAutoTranslate,
+  acceptDraft,
+  markCurrent
+}

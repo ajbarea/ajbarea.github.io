@@ -1,38 +1,89 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+// @ts-expect-error: plain .mjs script without type declarations
+import * as mod from '../../../scripts/auto-translate.mjs'
+
 const tempDirs: string[] = []
 
+const baseEn = {
+  nav: { home: 'Home', about: 'About', projects: 'Projects' },
+  hero: { title: 'Original Title' }
+}
+const baseJa = {
+  nav: { home: 'ホーム', about: '概要', projects: 'プロジェクト' },
+  hero: { title: '元のタイトル' }
+}
+
+function writeJson(path: string, value: unknown) {
+  writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
+}
+
+function readJson(path: string) {
+  return JSON.parse(readFileSync(path, 'utf8'))
+}
+
+function git(dir: string, ...args: string[]) {
+  execFileSync('git', args, { cwd: dir, stdio: 'ignore' })
+}
+
+// A repo whose first commit holds en.json + a ja.json translated from it.
 function makeTempRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'auto-translate-test-'))
   tempDirs.push(dir)
   const localesDir = join(dir, 'i18n', 'locales')
   mkdirSync(localesDir, { recursive: true })
+  git(dir, 'init', '-q', '-b', 'main')
+  git(dir, 'config', 'user.email', 'test@example.com')
+  git(dir, 'config', 'user.name', 'Test')
+  git(dir, 'config', 'commit.gpgsign', 'false')
+  writeJson(join(localesDir, 'en.json'), baseEn)
+  writeJson(join(localesDir, 'ja.json'), baseJa)
+  git(dir, 'add', '.')
+  git(dir, 'commit', '-q', '-m', 'base')
+  return { dir, localesDir }
+}
 
-  execFileSync('git', ['init', '-b', 'main'], { cwd: dir })
-  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir })
-  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir })
+function commitAll(dir: string, message: string) {
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '-m', message)
+}
 
-  const baseEn = {
-    nav: { home: 'Home', about: 'About', projects: 'Projects' },
-    hero: { title: 'Original Title' }
-  }
-  const baseJa = {
-    nav: { home: 'ホーム', about: '概要', projects: 'プロジェクト' },
-    hero: { title: '元のタイトル' }
-  }
+async function run(
+  dir: string,
+  localesDir: string,
+  opts: { dryRun?: boolean; fresh?: boolean; fail?: string[] } = {}
+) {
+  const translated: string[] = []
+  const result = await mod.runAutoTranslate({
+    target: 'ja',
+    rootDir: dir,
+    localesDir,
+    dryRun: opts.dryRun ?? false,
+    fresh: opts.fresh ?? false,
+    translateFn: async (source: string, _lang: string, path: string) => {
+      translated.push(path)
+      return opts.fail?.includes(path) ? null : `JA:${source}`
+    }
+  })
+  return { translated, result }
+}
 
-  writeFileSync(join(localesDir, 'en.json'), JSON.stringify(baseEn, null, 2) + '\n')
-  writeFileSync(join(localesDir, 'ja.json'), JSON.stringify(baseJa, null, 2) + '\n')
-  execFileSync('git', ['add', '.'], { cwd: dir })
-  execFileSync('git', ['commit', '-m', 'base'], { cwd: dir })
-  // Point origin/main at the committed base so origin/main:i18n/locales/en.json resolves.
-  execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: dir })
-
-  return { dir, localesDir, baseEn, baseJa }
+function backups(localesDir: string) {
+  return readdirSync(localesDir)
+    .filter((n) => n.startsWith('ja.backup-') && n.endsWith('.draft.json'))
+    .sort()
 }
 
 afterEach(() => {
@@ -42,131 +93,220 @@ afterEach(() => {
   }
 })
 
-describe('auto-translate stale draft seeding (#151)', () => {
-  it('with a stale draft on disk, seeds from committed locale + origin/main and translates only the changed key', async () => {
-    const { dir, localesDir, baseEn } = makeTempRepo()
-
-    // Edit one key in working-tree en.json.
-    const editedEn = {
-      ...baseEn,
-      hero: { title: 'Updated Title' }
-    }
-    writeFileSync(join(localesDir, 'en.json'), JSON.stringify(editedEn, null, 2) + '\n')
-
-    // Put a stale draft + stale hashes on disk (missing nav.about, nav.projects, hero.title).
-    writeFileSync(
-      join(localesDir, 'ja.draft.json'),
-      JSON.stringify({ nav: { home: '古いホーム' } }, null, 2) + '\n'
-    )
-    writeFileSync(
-      join(localesDir, 'ja.hashes.json'),
-      JSON.stringify({ nav: { home: '0000000000000000' } }, null, 2) + '\n'
-    )
-
-    const mod = await import('../../../scripts/auto-translate.mjs')
-    expect(typeof mod.runAutoTranslate).toBe('function')
-
-    const translated: string[] = []
-    await mod.runAutoTranslate({
-      target: 'ja',
-      rootDir: dir,
-      localesDir,
-      translateFn: async (source: string, _lang: string, path: string) => {
-        translated.push(path)
-        return `JA:${source}`
-      }
-    })
-
-    expect(translated).toEqual(['hero.title'])
-
-    const writtenDraft = JSON.parse(readFileSync(join(localesDir, 'ja.draft.json'), 'utf8'))
-    expect(writtenDraft.nav).toEqual({
-      home: 'ホーム',
-      about: '概要',
-      projects: 'プロジェクト'
-    })
-    expect(writtenDraft.hero.title).toBe('JA:Updated Title')
-    const backup = JSON.parse(readFileSync(join(localesDir, 'ja.stale.draft.json'), 'utf8'))
-    expect(backup).toEqual({ nav: { home: '古いホーム' } })
-  })
-
-  async function run(localesDir: string, dir: string, dryRun = false) {
-    const mod = await import('../../../scripts/auto-translate.mjs')
-    const translated: string[] = []
-    const result = await mod.runAutoTranslate({
-      target: 'ja',
-      rootDir: dir,
-      localesDir,
-      dryRun,
-      translateFn: async (source: string, _lang: string, path: string) => {
-        translated.push(path)
-        return `JA:${source}`
-      }
-    })
-    return { mod, translated, result }
-  }
-
-  function writeJson(path: string, value: unknown) {
-    writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
-  }
-
-  it('refuses a current draft whose value disagrees with a later edit to the committed locale', async () => {
-    const { dir, localesDir, baseEn, baseJa } = makeTempRepo()
-    const { hashTree } = await import('../../../scripts/auto-translate.mjs')
-    writeJson(join(localesDir, 'ja.draft.json'), { ...baseJa, nav: { ...baseJa.nav, home: 'MT' } })
-    writeJson(join(localesDir, 'ja.hashes.json'), hashTree(baseEn))
-
-    const { translated, result } = await run(localesDir, dir)
-
-    expect(result.mode).toBe('seeded-stale-refused')
-    expect(translated).toEqual([])
-    expect(JSON.parse(readFileSync(join(localesDir, 'ja.draft.json'), 'utf8'))).toEqual(baseJa)
-    expect(existsSync(join(localesDir, 'ja.stale.draft.json'))).toBe(true)
-  })
-
-  it('resumes a draft that already translated the edited English key', async () => {
-    const { dir, localesDir, baseEn, baseJa } = makeTempRepo()
-    const { hashTree } = await import('../../../scripts/auto-translate.mjs')
-    const editedEn = { ...baseEn, hero: { title: 'Updated Title' } }
-    writeJson(join(localesDir, 'en.json'), editedEn)
-    writeJson(join(localesDir, 'ja.draft.json'), { ...baseJa, hero: { title: '新しいタイトル' } })
-    writeJson(join(localesDir, 'ja.hashes.json'), hashTree(editedEn))
-
-    const { translated, result } = await run(localesDir, dir)
-
-    expect(result.mode).toBe('resumed')
-    expect(translated).toEqual([])
-    expect(result.out.hero.title).toBe('新しいタイトル')
-    expect(existsSync(join(localesDir, 'ja.stale.draft.json'))).toBe(false)
-  })
-
-  it('refuses a draft whose array is shorter than the committed one', async () => {
+describe('auto-translate source tracking (#151)', () => {
+  it('a clean tree translates nothing and reuses every committed key', async () => {
     const { dir, localesDir } = makeTempRepo()
-    writeJson(join(localesDir, 'en.json'), { tags: ['One', 'Two'] })
-    writeJson(join(localesDir, 'ja.json'), { tags: ['一', '二'] })
-    execFileSync('git', ['commit', '-am', 'arrays'], { cwd: dir })
-    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: dir })
-    const { hashTree } = await import('../../../scripts/auto-translate.mjs')
-    writeJson(join(localesDir, 'ja.draft.json'), { tags: ['一'] })
-    writeJson(join(localesDir, 'ja.hashes.json'), hashTree({ tags: ['One'] }))
-
-    const { translated, result } = await run(localesDir, dir)
-
-    expect(result.mode).toBe('seeded-stale-refused')
+    const { translated, result } = await run(dir, localesDir, { dryRun: true })
     expect(translated).toEqual([])
-    expect(result.out).toEqual({ tags: ['一', '二'] })
+    expect(result.translatedPaths).toEqual([])
+    expect(result.reusedCount).toBe(4)
   })
 
-  it('seeds a missing draft and writes nothing on a dry run', async () => {
-    const { dir, localesDir, baseEn } = makeTempRepo()
-    writeJson(join(localesDir, 'en.json'), { ...baseEn, nav: { ...baseEn.nav, home: 'Start' } })
-
-    const { result } = await run(localesDir, dir, true)
-
-    expect(result.mode).toBe('seeded')
-    expect(result.translatedPaths).toEqual(['nav.home'])
+  it('one edited English key translates exactly that key', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['hero.title'])
     expect(result.reusedCount).toBe(3)
     expect(existsSync(join(localesDir, 'ja.draft.json'))).toBe(false)
     expect(existsSync(join(localesDir, 'ja.hashes.json'))).toBe(false)
+  })
+
+  // Blocking finding: ja.json was translated from older English than the committed en.json.
+  it('retranslates a committed key whose English changed in a later commit (no map: git history)', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'Committed Newer Title' } })
+    commitAll(dir, 'reword the hero title without retranslating ja')
+    git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['hero.title'])
+  })
+
+  it('retranslates a committed key whose recorded source hash is out of date (committed map)', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, nav: { ...baseEn.nav, about: 'Bio' } })
+    commitAll(dir, 'reword about; map still records the old source')
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['nav.about'])
+  })
+
+  it('a committed map takes precedence over git history', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    // History says ja matches en; the map says hero.title came from other English.
+    writeJson(join(localesDir, 'ja.source-hashes.json'), {
+      ...mod.hashTree(baseEn),
+      hero: { title: mod.sha('Something Else') }
+    })
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['hero.title'])
+  })
+
+  it('derives per-key sources from history: a later ja commit for one key does not bless another', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), {
+      nav: { ...baseEn.nav, home: 'Start' },
+      hero: { title: 'Newer Title' }
+    })
+    commitAll(dir, 'reword two English keys')
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, nav: { ...baseJa.nav, home: 'スタート' } })
+    commitAll(dir, 'retranslate only nav.home')
+
+    const derived = mod.deriveSourceHashes({ target: 'ja', rootDir: dir, localesDir })
+    expect(derived.nav.home).toBe(mod.sha('Start'))
+    expect(derived.hero.title).toBe(mod.sha('Original Title'))
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['hero.title'])
+  })
+
+  it('an uncommitted edit to ja.json has no known source and is retranslated', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, nav: { ...baseJa.nav, about: '手で' } })
+    const derived = mod.deriveSourceHashes({ target: 'ja', rootDir: dir, localesDir })
+    expect(derived.nav.about).toBeNull()
+    expect(derived.nav.home).toBe(mod.sha('Home'))
+  })
+
+  // Should-fix 2: fall back per key, so a draft's good translation of a changed key survives.
+  it('keeps a current draft translation of a changed key while the rest comes from ja.json', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    const editedEn = { ...baseEn, hero: { title: 'New Title' } }
+    writeJson(join(localesDir, 'en.json'), editedEn)
+    // The draft has the new title right, but its nav.home is an older machine value.
+    writeJson(join(localesDir, 'ja.draft.json'), {
+      nav: { home: '古いホーム' },
+      hero: { title: '新しいタイトル' }
+    })
+    writeJson(join(localesDir, 'ja.hashes.json'), {
+      nav: { home: mod.sha('Old Home') },
+      hero: { title: mod.sha('New Title') }
+    })
+
+    const { translated, result } = await run(dir, localesDir)
+    expect(translated).toEqual([])
+    expect(result.out).toEqual({ ...baseJa, hero: { title: '新しいタイトル' } })
+  })
+
+  it('ja.json wins over a draft value for the same current English (a later hand edit)', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.draft.json'), { ...baseJa, nav: { ...baseJa.nav, home: 'MT' } })
+    writeJson(join(localesDir, 'ja.hashes.json'), mod.hashTree(baseEn))
+    const { translated, result } = await run(dir, localesDir)
+    expect(translated).toEqual([])
+    expect(result.out).toEqual(baseJa)
+  })
+
+  it('reuses no draft value when the draft has no hash map', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    writeJson(join(localesDir, 'ja.draft.json'), { ...baseJa, hero: { title: '古い' } })
+    const { translated } = await run(dir, localesDir)
+    expect(translated).toEqual(['hero.title'])
+  })
+
+  // Should-fix 1: every discarded draft is kept under its own name.
+  it('backs up each discarded draft under a new name and never overwrites one', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.draft.json'), { nav: { home: '一回目' } })
+    writeJson(join(localesDir, 'ja.hashes.json'), { nav: { home: mod.sha('Old') } })
+    await run(dir, localesDir)
+    expect(backups(localesDir)).toHaveLength(1)
+
+    writeJson(join(localesDir, 'ja.draft.json'), { nav: { home: '二回目' } })
+    writeJson(join(localesDir, 'ja.hashes.json'), { nav: { home: mod.sha('Old') } })
+    await run(dir, localesDir)
+    const names = backups(localesDir)
+    expect(names).toHaveLength(2)
+    const kept = names.map((n) => readJson(join(localesDir, n)).nav.home).sort()
+    expect(kept).toEqual(['一回目', '二回目'].sort())
+  })
+
+  it('writes no backup when no draft value is discarded, and none on a dry run', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.draft.json'), baseJa)
+    writeJson(join(localesDir, 'ja.hashes.json'), mod.hashTree(baseEn))
+    await run(dir, localesDir)
+    expect(backups(localesDir)).toEqual([])
+
+    writeJson(join(localesDir, 'ja.draft.json'), { nav: { home: '捨てる' } })
+    writeJson(join(localesDir, 'ja.hashes.json'), { nav: { home: mod.sha('Old') } })
+    await run(dir, localesDir, { dryRun: true })
+    expect(backups(localesDir)).toEqual([])
+  })
+
+  it('a failed translation keeps English but records no hash, so the next run retries it', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'New Title' } })
+    await run(dir, localesDir, { fail: ['hero.title'] })
+    expect(readJson(join(localesDir, 'ja.draft.json')).hero.title).toBe('New Title')
+    expect(readJson(join(localesDir, 'ja.hashes.json')).hero.title).toBeNull()
+
+    const { translated } = await run(dir, localesDir)
+    expect(translated).toEqual(['hero.title'])
+  })
+
+  it('--accept promotes the draft and records its sources in the committed map', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    const editedEn = { ...baseEn, tags: ['One', 'Two'], hero: { title: 'New Title' } }
+    writeJson(join(localesDir, 'en.json'), editedEn)
+    await run(dir, localesDir)
+    await mod.acceptDraft({ target: 'ja', localesDir })
+
+    expect(readJson(join(localesDir, 'ja.json')).hero.title).toBe('JA:New Title')
+    expect(readJson(join(localesDir, 'ja.source-hashes.json'))).toEqual(mod.hashTree(editedEn))
+    // Promoted files are Prettier-formatted, so a committed map passes `make lint`.
+    const prettier = await import('prettier')
+    for (const name of ['ja.json', 'ja.source-hashes.json']) {
+      const path = join(localesDir, name)
+      const options = (await prettier.resolveConfig(join(process.cwd(), name))) || {}
+      expect(await prettier.check(readFileSync(path, 'utf8'), { ...options, filepath: path })).toBe(
+        true
+      )
+    }
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual([])
+  })
+
+  it('--accept refuses es (hand-authored) and a draft with no hash map', async () => {
+    const { localesDir } = makeTempRepo()
+    await expect(mod.acceptDraft({ target: 'es', localesDir })).rejects.toThrow(/hand-authored/)
+    writeJson(join(localesDir, 'ja.draft.json'), baseJa)
+    await expect(mod.acceptDraft({ target: 'ja', localesDir })).rejects.toThrow(/hashes/)
+  })
+
+  it('--mark-current records hand translations of changed keys and nothing else', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'ja.source-hashes.json'), mod.hashTree(baseEn))
+    writeJson(join(localesDir, 'en.json'), {
+      nav: { ...baseEn.nav, home: 'Start', about: 'Bio' },
+      hero: baseEn.hero
+    })
+    writeJson(join(localesDir, 'ja.json'), { ...baseJa, nav: { ...baseJa.nav, home: 'スタート' } })
+    await mod.markCurrent({ target: 'ja', keys: ['nav.home'], localesDir })
+
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['nav.about'])
+    await expect(mod.markCurrent({ target: 'ja', keys: ['nav.nope'], localesDir })).rejects.toThrow(
+      /nav\.nope/
+    )
+  })
+
+  it('--fresh retranslates every key', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    const { result } = await run(dir, localesDir, { dryRun: true, fresh: true })
+    expect(result.translatedPaths).toHaveLength(4)
+  })
+
+  it('handles arrays per element', async () => {
+    const { dir, localesDir } = makeTempRepo()
+    writeJson(join(localesDir, 'en.json'), { tags: ['One', 'Two'] })
+    writeJson(join(localesDir, 'ja.json'), { tags: ['一', '二'] })
+    commitAll(dir, 'arrays')
+    writeJson(join(localesDir, 'en.json'), { tags: ['One', 'Three', 'Four'] })
+    const { result } = await run(dir, localesDir, { dryRun: true })
+    expect(result.translatedPaths).toEqual(['tags[1]', 'tags[2]'])
+    expect(result.out.tags[0]).toBe('一')
   })
 })

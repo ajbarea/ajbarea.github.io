@@ -1,0 +1,501 @@
+{
+  "nav": {
+    "home": "3a78695388b38b5c",
+    "projects": "04e2a9728af75840",
+    "resume": "d640c7421da06661",
+    "blog": "8c6bc099534a0251"
+  },
+  "lang": {
+    "select": "71a202e247217cea",
+    "selectCurrent": "d70f4d9e93ead8c7"
+  },
+  "palette": {
+    "triggerAria": "3eb9adb09b88788a",
+    "title": "fefdc31dc0cd68a3",
+    "subtitle": "fd9892040f5afa1b",
+    "closeAria": "a1a8a66a9d274980",
+    "ambiance": "fc1215b56a63d247",
+    "modes": {
+      "light": "dbcd5e7bb7a0f538",
+      "system": "6725e7bbcd28f3a8",
+      "dark": "60acc53f13a5d1bf"
+    },
+    "surface": "6d3953508769f78f",
+    "surfaceAria": "83ade4f4f5d6042e",
+    "surfaces": {
+      "palette": "5a714fa6891280ef",
+      "paletteBadge": "1ab2738d5be69908",
+      "oled": "40aaca72d9574371",
+      "oledBadge": "7b2817bf9b80e66d",
+      "neutral": "1299c983d37fd3b5",
+      "neutralBadge": "83221c126094b317"
+    },
+    "namedThemes": "7aba033f76e19b76",
+    "presetThemesAria": "35a5c5d6537e0fd3",
+    "liveHueDial": "37995ad4b1d29ad8",
+    "hueDialHelp": "4b33d55f9ef06804",
+    "resetHue": "daee7606b339f3c3",
+    "stepDownAria": "cc2b0d8b5ddadf2b",
+    "stepUpAria": "309e99d8a2c76bf3",
+    "swatchesLabel": "c6f2d3bb1c912eb7",
+    "swatch50": "c864df8bc1341daa",
+    "swatch950": "54c18108e98dc233",
+    "previewLabel": "6be5788d9f72361e",
+    "previewTitle": "e34835e984ba9b7c",
+    "previewSubtitle": "b58e555ee1916beb",
+    "previewAction": "64cff1319d2fd2cb",
+    "curatedDefaults": "23501ba51bade356",
+    "defaultsSummary": "a8800941eef6877d",
+    "resetDefaults": "0953e0d5167d771d",
+    "badgeLight": "dbcd5e7bb7a0f538",
+    "badgeDark": "60acc53f13a5d1bf",
+    "titleDefaultLight": "69ecde519068002b",
+    "titleDefaultDark": "55a25cda372cac68"
+  },
+  "meta": {
+    "homeTitle": "a7dff59d07e9f1fd",
+    "homeDescription": "e8834ffc928f9ff8",
+    "homeOgDescription": "a1872df749988ccd",
+    "homeTwitterDescription": "72f3f882a2593c97",
+    "resumeTitle": "93ecb1ca100ee608",
+    "resumeDescription": "07d18fb35396b784",
+    "resumeOgDescription": "48c2acbb58500fd8",
+    "resumeTwitterDescription": "48c2acbb58500fd8",
+    "projectsTitle": "8bdbf46f8467f6bd",
+    "projectsDescription": "f226bc2e11ff4db9",
+    "projectsTwitterDescription": "682f86edca511f83"
+  },
+  "profile": {
+    "title": "0855d8a2f8ce8d1a",
+    "titleIndustry": "aa1f69c8973149a7",
+    "titleResearch": "152cf96917e45cb0",
+    "summary": "a641aed53086821d",
+    "researchInterests": [
+      "95edc27a36e87b03",
+      "f6b65e63a7de4073",
+      "64e3073989001fcd",
+      "a888d47ac60e5d61",
+      "a51367cbdb1abac1",
+      "f73792c617017f9b",
+      "35d15ff07b061cd0"
+    ]
+  },
+  "hero": {
+    "viewProjects": "f9146c3abf3eaa21",
+    "resume": "d640c7421da06661",
+    "resumeAria": "b6da40766b89e66f",
+    "latestPaper": "ecb1345778cf727e",
+    "viewGalleryAria": "38cb8ca53b3fc39d",
+    "profileImageAlt": "ad68c2ae90e71636",
+    "profileInitialsAlt": "e7ba47b0cae4309c",
+    "copyEmailAria": "61b9484603b5933f",
+    "socialAria": "a1e7a448992e154d"
+  },
+  "sections": {
+    "experience": "52656864388e605b",
+    "experienceAria": "f2af358c083c372e",
+    "highlights": "9ef7d438ce5b0a38",
+    "expertise": "07918ba2915ad992",
+    "expertiseSkillsAria": "b40709e859c1eb4a",
+    "expertiseSkillDocAria": "9bf0922b41edc0f7",
+    "expertiseTooltip": "61479fda2da01feb",
+    "skills": "1a5a657abe7af745",
+    "contact": "2b5c3d26721ae9c3",
+    "contactLead": "ec9d59acd8b5b577",
+    "sisters": "4076e9f156091387"
+  },
+  "activity": {
+    "kind": {
+      "publication": "15fc65b69327ad3a",
+      "hackathon": "bbe1f7f613ca1a7e",
+      "conference": "4e565e7064bea277"
+    }
+  },
+  "skills": {
+    "categories": {
+      "languages": "9f6557b08a6317b6",
+      "cloud-devops": "00baca2399fc5568",
+      "ai-ml": "623105b1fec29ba0",
+      "tools": "cd75e9c400ec71bb"
+    }
+  },
+  "timeline": {
+    "labels": {
+      "current": "e0d1b68224bf0b31",
+      "incoming": "e301820ac8393100",
+      "skillsAria": "66d0f523a379b2de"
+    },
+    "rit-phd-2026": {
+      "title": "718a3e391cdcf563",
+      "subtitle": "37e481812838a538",
+      "description": "07d0e935321ae1b6"
+    },
+    "rit-fa-doctoral": {
+      "title": "fa6e280546c3fbc1",
+      "bullets": ["2e18ba02ef6a8fc5", "cad4339c7ef430d9", "0a20d0f63b688b6e", "93c1a0a7de696e0b"]
+    },
+    "ncsu-scads-2026": {
+      "title": "c778bdac46a652d9",
+      "subtitle": "6d396b5145b0ec9e",
+      "description": "ed56da7fd8d36f8f",
+      "bullets": [
+        "4f4cf0f99cf087eb",
+        "24d370c9fa87dc24",
+        "1aee76adc2970ec7",
+        "03ee0172d342b002",
+        "4097273ffff933ac"
+      ]
+    },
+    "rit-gra": {
+      "title": "3944837ad16b3785",
+      "subtitle": "d59be12e6cf03110",
+      "description": "b6d6552ff857d3c6",
+      "bullets": ["f27fcd1342f9e89d", "dc45ffe02407cecf", "92644be017c88d4c", "9e5b7bd23ffdbc42"]
+    },
+    "rit-ta": {
+      "title": "068dbda1724d5e28",
+      "subtitle": "97b503ddf18bdb08",
+      "description": "401675e84349f6d1",
+      "bullets": ["c1cd378c72252b24", "734a92af58926cd4", "0e6099d2f9632bb3", "8473938263deb745"]
+    },
+    "rit-ms": {
+      "title": "7880d0196efe7f15",
+      "subtitle": "b2bc073a22accb2f",
+      "description": "8c5f55e66bb4ca64"
+    },
+    "lowes": {
+      "title": "6363423e86428bd5",
+      "subtitle": "a6bf9af4ac42326e",
+      "description": "14e4280d7c6a85da",
+      "bullets": [
+        "7e9ca0a80256043e",
+        "294132177d432af5",
+        "fcb9c66141163d84",
+        "f7d50387e3204699",
+        "8de8ecc8f70e6bcb",
+        "95c1506e76cdd19c"
+      ]
+    },
+    "usf-bs": {
+      "title": "2f7f68fb5c918554",
+      "subtitle": "7481c54b6b265354",
+      "description": "733aa91ad8c14495"
+    },
+    "phiquest": {
+      "title": "28de8d7798bd6c85",
+      "subtitle": "0f1891a7e47a591c",
+      "description": "da63209e52f735c9",
+      "bullets": ["9c5f9f40f2b662d7", "d0eb14837e6ee7a8"]
+    },
+    "independent-ml": {
+      "title": "b203bf6dd3e2c4b8",
+      "bullets": ["f4f199ddf5951c7b", "425d0da4131949ef", "3a2b018e8c3dbbe7"],
+      "description": "c1255f473adca845"
+    }
+  },
+  "projects": {
+    "page": {
+      "heading": "04e2a9728af75840",
+      "lead": "49c0ed13065b4ca0",
+      "filterAria": "51c51679e37b46b7",
+      "filterAll": "a52ace420f2175d0",
+      "linksAria": "31ce404ab7d8cea7",
+      "demo": "8a2cc0673b1c4283",
+      "docs": "7af023c43013b9a5",
+      "github": "f911e414cf6bdfc5",
+      "video": "d534be829e32196b",
+      "demoAria": "864fddb03e3d4241",
+      "docsAria": "ce19169c2e76f903",
+      "githubAria": "2081d800448134c8",
+      "videoAria": "6ea688c3f6d6b3dc",
+      "thumbnailAlt": "95b6ac42390d10be",
+      "screenshotsHeading": "ce2e0cb7b5404ddc",
+      "screenshotAlt": "3a0e898ab7abfb05",
+      "screenshotOpenAria": "adae983c720baac8",
+      "emptyState": "9a38f37764e3c116",
+      "viewAll": "9547ad79f693229c",
+      "viewDetails": "d1bf045bb524dae5",
+      "viewDetailsAria": "59c27498057472f9",
+      "closeModal": "7d9eb7acb13e2462",
+      "closeModalAria": "52f8257e5e33153b",
+      "technologiesHeading": "6b9fa95d1e4cd1ab"
+    },
+    "types": {
+      "ai-ml": "e80d89da40038dc9",
+      "federated-learning": "4c37ee20b408a3e5",
+      "full-stack": "fa4bec978e4d9e49",
+      "robotics": "721a10fd9a84f8f4",
+      "hackathon": "bbe1f7f613ca1a7e"
+    },
+    "ariadne": {
+      "title": "1dca999bb90686de",
+      "description": "ca56b32300bc3122"
+    },
+    "kourai-khryseai": {
+      "title": "e5096d1d612a1964",
+      "description": "8095427dcd600a67"
+    },
+    "velocity-fl": {
+      "title": "2c62ddfec30435f3",
+      "description": "f52fc4d53d93c6fb"
+    },
+    "phalanx-fl": {
+      "title": "99a3c92d0ab5ebbc",
+      "description": "7c4f4752229d9f95",
+      "video": "e12fd2a25b0dedfc",
+      "videoAria": "df5ed8e02476b051"
+    },
+    "pharos": {
+      "title": "ba2f9050d27a6465",
+      "description": "86165118a3db8c14"
+    },
+    "techne": {
+      "title": "70b35b79a4238d6d",
+      "description": "36c7398157effbd1"
+    },
+    "intellifl": {
+      "title": "2da6a2214c8650a8",
+      "description": "183673b73d6f34eb"
+    },
+    "security-eval": {
+      "title": "4e032f566daa7094",
+      "description": "97935a9bb1f95f99"
+    },
+    "robot-navigation-rl": {
+      "title": "d761719e17174fa4",
+      "description": "ef4c486c5096491c"
+    },
+    "control-mobile-robots": {
+      "title": "a62f6310908b7bb7",
+      "description": "cab39dd9674961f4"
+    },
+    "orchestrate-triage": {
+      "title": "1df4f3f8df2fa09a",
+      "description": "1b141105af5699bc"
+    },
+    "bioradio-music": {
+      "title": "d5861fd945c5478d",
+      "description": "5ec920f22fe37461"
+    },
+    "myo-lever": {
+      "title": "553f759a7c89e5a5",
+      "description": "9c129a2da804fd56"
+    },
+    "blockchain-explorer": {
+      "title": "3ccb0b6c6c9fa3eb",
+      "description": "302423923ff5b823"
+    },
+    "ldqis": {
+      "title": "af04b105b4122d5d",
+      "description": "636794aea413097c"
+    }
+  },
+  "resume": {
+    "viewToggleAria": "34eead36095d7426",
+    "downloadPdf": "6183be0883d2a89c",
+    "downloadPdfShort": "1d393b0081b632c5",
+    "downloadPdfAria": "f4d94d9f0e0596a2",
+    "contentAria": "d0c281cb6da6c0bf",
+    "viewMode": {
+      "industry": "b44484a0fa28c471",
+      "research": "979d6300fd9884ff"
+    },
+    "sections": {
+      "researchInterests": "e2cabe435766c2f1",
+      "professional": "e62a68dfbd4854cc",
+      "research": "2d1084c4cafce92b",
+      "teaching": "3b609aeed10a1270",
+      "publications": "82b2eb07aaea1da8",
+      "education": "512ab3c6b9869577",
+      "honorsAwards": "0f3fb17754d42127",
+      "skills": "1a5a657abe7af745"
+    },
+    "experience": {
+      "projectPrefix": "5917f32311fd4ca3",
+      "types": {
+        "full-time": "fb2ed58e2ce8c91e",
+        "contract": "a6f5b0e592fa68e4",
+        "internship": "98ffa2feca3edcb4"
+      }
+    },
+    "education": {
+      "degreeIn": "9645cafee7363465",
+      "gpaLabel": "85d8aedf6305e526",
+      "relevantCoursework": "950e8da32e7eb786",
+      "capstoneResearch": "e4ffbe2ad039ffc3",
+      "advisor": "110e8067feb6480d",
+      "downloadCertificate": "b93760209c5c33ad",
+      "visitWebsite": "10ce7b73cfe7c2cd"
+    }
+  },
+  "hackathons": {
+    "types": {
+      "solo": "a6db480094950db2",
+      "team": "5985039f106df054"
+    },
+    "aware-ai-fall-2026": {
+      "description": "9a158e49befafa53",
+      "result": "37dbde2e8f5cf16c"
+    },
+    "hackerrank-orchestrate-2026": {
+      "description": "72c2f442aded480e",
+      "result": "b2c09e6b880c1cb5"
+    },
+    "aware-ai-bioradio-2026": {
+      "description": "a05e801cef2228f7",
+      "result": "1264518863006d68"
+    }
+  },
+  "conferences": {
+    "formats": {
+      "poster": "1ba76ea7e3d93cee",
+      "oral": "a77a21ff0cdc59da",
+      "workshop-paper": "7860f578fa828f97",
+      "talk": "449f5a775762cdc5",
+      "demo": "8a2cc0673b1c4283"
+    },
+    "rocissa-2026": {
+      "title": "ecffe77dbccdbd6a",
+      "description": "63375a2704b69b17"
+    },
+    "fa-talk-rit-2026": {
+      "title": "35a58245e7fe9f7e",
+      "description": "cee1fdddf4a3c446"
+    },
+    "ne-agents-day-2026": {
+      "title": "5e39fa626e8cebe7",
+      "description": "2cfbf9e79d0b6333"
+    },
+    "rit-chai-poster-2026": {
+      "title": "28837ebc7b557286",
+      "description": "62235f1185b03cb9"
+    }
+  },
+  "publications": {
+    "statuses": {
+      "published": "2ef42ec21d9300dd",
+      "under-review": "115fe4ba8ea904f7",
+      "accepted": "a00fb0c50741f81b",
+      "in-preparation": "3a902758abe532b6",
+      "doi": "6f6aede350c1fdff"
+    },
+    "list": {
+      "view": "dcc839a4015c4b7d",
+      "doiPrefix": "f7559697755c4239",
+      "requestPaper": "20af7ece5d0bdfe9",
+      "showAbstract": "2df7ff97f3bbae64",
+      "hideAbstract": "ff74f7d8e678b5c0",
+      "andConnector": "0a63e3f63f232f0c"
+    },
+    "ieee-is-2026": {
+      "title": "c1b241cf663440a8",
+      "abstract": "5c88d1259812f911"
+    },
+    "ijcnn-wcci-2026": {
+      "title": "6a1c6ec3ecb2fa05",
+      "abstract": "dc29fd765688986f"
+    },
+    "kourai-ne-agents-day-2026": {
+      "title": "5e39fa626e8cebe7",
+      "abstract": "baf19b5ac0b6b10b"
+    },
+    "scads-tr-makesense-2026": {
+      "title": "f1fc8b0608c18c24"
+    },
+    "scads-tr-video-motion-2026": {
+      "title": "4c8ea5d08498ef6c"
+    },
+    "iaai-27-makesense": {
+      "title": "b545143be93d4c26"
+    },
+    "msr-2027-house-style": {
+      "title": "c68743fef30288dd"
+    },
+    "zenodo-techne-2026": {
+      "title": "ddd11d717d935904"
+    },
+    "zenodo-keryx-2026": {
+      "title": "60d94d0db418552e"
+    }
+  },
+  "highlights": {
+    "overrides": {
+      "ieee-is-2026": {
+        "title": "5dd0c821ab9666b9"
+      },
+      "aware-ai-bioradio-2026": {
+        "description": "dd33bbc4401d9efb"
+      },
+      "scads-tr-makesense-2026": {
+        "description": "e69602dcf365314a"
+      }
+    }
+  },
+  "contactForm": {
+    "emailLabel": "2167a3e04aec7884",
+    "emailOptional": "0059798b7f7023e4",
+    "emailPlaceholder": "cf0a9acc80212017",
+    "emailHelp": "7597fafb6de2fb1e",
+    "messageLabel": "2f77668a9dfbf8d5",
+    "messagePlaceholder": "0cb2130013ae8b3b",
+    "messageRequired": "684888c0ebb17f37",
+    "sending": "286a3af7348e8312",
+    "sendMessage": "0fe0571facd9435c",
+    "successHeading": "cbb44284418f685e",
+    "successBody": "1c76b3385ed3ab1d",
+    "divider": "666fdf2405d766b3",
+    "clickToCopy": "2e42bb18d64bd756",
+    "toastSuccess": "2da45f46fedb5a17",
+    "toastError": "382bf6cf0438af44",
+    "copyEmailFallback": "c2b32d5576b41a6e",
+    "errorMessageRequired": "79ee4429fce4593b",
+    "errorEmailInvalid": "2e8c156575b0583b"
+  },
+  "toast": {
+    "ariaLabel": "788011833a5a0f22",
+    "dismiss": "b7bb3f342402da33"
+  },
+  "clipboard": {
+    "copied": "916fa4a51e4d90e0",
+    "failed": "978a1dc5401a2164",
+    "emailCopied": "8029c6d21828446e"
+  },
+  "sisters": {
+    "lead": "e0d10b04b883ecf0",
+    "listAria": "7c86421526266788",
+    "opensOnGitHub": "990e16adccf11af5",
+    "items": {
+      "kourai-khryseai": {
+        "name": "e5096d1d612a1964",
+        "description": "f4cc84ba1df949d3"
+      },
+      "phalanx-fl": {
+        "name": "99a3c92d0ab5ebbc",
+        "description": "1e7ca2edff08b335"
+      },
+      "pharos": {
+        "name": "ba2f9050d27a6465",
+        "description": "b24ae55d30d7447e"
+      },
+      "vfl": {
+        "name": "2c62ddfec30435f3",
+        "description": "57a933937f9467cb"
+      },
+      "ldqis": {
+        "name": "d25545580e76e208",
+        "description": "0fb6121f3ffb329f"
+      },
+      "techne": {
+        "name": "70b35b79a4238d6d",
+        "description": "873f100dc1b3606e"
+      },
+      "orchestrate-triage": {
+        "name": "1df4f3f8df2fa09a",
+        "description": "47d0e162a5e9d10e"
+      }
+    }
+  },
+  "footer": {
+    "sourceAria": "d58d1a73eb1a3ac5"
+  }
+}
