@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { GalleryImage } from '~/types'
 import PhotoSwipeLightbox from 'photoswipe/lightbox'
 import PhotoSwipeDynamicCaption from 'photoswipe-dynamic-caption-plugin'
+import { formatDuration, registerVideoSlides } from '~/utils/gallery-video'
 import 'photoswipe/style.css'
 import 'photoswipe-dynamic-caption-plugin/photoswipe-dynamic-caption-plugin.css'
 
@@ -83,6 +84,12 @@ const buildCaptionHtml = (image: GalleryImage): string => {
   return `<span class="pswp-caption-text">${caption}</span><span class="pswp-caption-location">${pinIcon}${image.location}</span>`
 }
 
+// A video tile has visible text (its length), so it takes its name from its
+// content ("Play video:", the poster alt, the length) instead of an aria-label,
+// keeping the visible label inside the name (WCAG 2.5.3).
+const linkLabel = (image: GalleryImage): string | undefined =>
+  image.video ? undefined : `View full size: ${image.alt}`
+
 onMounted(() => {
   // Trigger initial shuffle on client mount
   shuffleSeed.value++
@@ -122,6 +129,8 @@ onMounted(() => {
     return itemData
   })
 
+  registerVideoSlides(lightbox)
+
   // Initialize dynamic caption plugin
   new PhotoSwipeDynamicCaption(lightbox, {
     type: 'auto',
@@ -151,7 +160,7 @@ onUnmounted(() => {
     :id="galleryId"
     class="columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 space-y-3 sm:space-y-4"
     role="list"
-    aria-label="Photo gallery - click any image to view full size"
+    aria-label="Photo gallery - open any photo or video to view it full size"
   >
     <figure
       v-for="(image, index) in shuffledImages"
@@ -161,14 +170,16 @@ onUnmounted(() => {
       :style="{ '--stagger-delay': `${Math.min(index * 30, 600)}ms` }"
     >
       <a
-        :href="image.src"
+        :href="image.video ? image.video.src : image.src"
         :data-pswp-width="image.width"
         :data-pswp-height="image.height"
         :data-pswp-caption="buildCaptionHtml(image)"
+        :data-pswp-type="image.video ? 'video' : undefined"
+        :data-pswp-video-src="image.video?.src"
         target="_blank"
         rel="noreferrer"
         class="block relative overflow-hidden rounded-lg group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 min-h-[44px]"
-        :aria-label="`View full size: ${image.alt}`"
+        :aria-label="linkLabel(image)"
       >
         <!-- Skeleton placeholder -->
         <div
@@ -177,6 +188,8 @@ onUnmounted(() => {
           :style="{ aspectRatio: `${image.width}/${image.height}` }"
           aria-hidden="true"
         />
+
+        <span v-if="image.video" class="sr-only">Play video:</span>
 
         <!-- Thumbnail: pre-optimized WebP served directly. Static hosting (GitHub
              Pages) has no IPX server, so a plain <img> avoids /_ipx/ 404s. -->
@@ -201,6 +214,24 @@ onUnmounted(() => {
           class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 rounded-lg"
           aria-hidden="true"
         />
+
+        <!-- Video badge, as in a phone's Photos grid: play glyph + length -->
+        <template v-if="image.video">
+          <span
+            class="video-play absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/55 ring-2 ring-white/85 transition-transform duration-300 motion-safe:group-hover:scale-110"
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 24 24" class="ml-0.5 h-5 w-5 fill-white" focusable="false">
+              <path
+                d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"
+              />
+            </svg>
+          </span>
+          <span
+            class="video-duration absolute bottom-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white"
+            >{{ formatDuration(image.video.duration) }}</span
+          >
+        </template>
       </a>
     </figure>
   </div>
@@ -244,5 +275,13 @@ onUnmounted(() => {
     animation: none;
     opacity: 1;
   }
+}
+</style>
+
+<style>
+/* The lightbox renders outside this component, so its video slide is styled globally. */
+.pswp__video {
+  background: #000;
+  object-fit: contain;
 }
 </style>
