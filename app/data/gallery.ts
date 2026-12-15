@@ -369,6 +369,36 @@ export const galleryImages: GalleryImage[] = [
     location: 'Mount Rainier, WA'
   },
   {
+    id: 'hackathon-fall-2026-team',
+    src: '/images/gallery/hackathon-fall-2026-team.webp',
+    width: 2000,
+    height: 1114,
+    alt: 'Three people seated at a table with laptops and a Myo armband during a hackathon',
+    caption:
+      'Fall 2026 AWARE-AI Hackathon, team myo-lever: AJ Barea, Kiransree Vijayakumar, and Xinyi Liu',
+    location: 'Rochester, NY'
+  },
+  {
+    id: 'hackathon-fall-2026-armband',
+    src: '/images/gallery/hackathon-fall-2026-armband.webp',
+    width: 2000,
+    height: 1335,
+    alt: 'People testing a Myo gesture armband on an outstretched forearm beside laptops',
+    caption:
+      'testing the Myo armband at the Fall 2026 AWARE-AI Hackathon (team myo-lever, Best Presentation award)',
+    location: 'Rochester, NY'
+  },
+  {
+    id: 'hackathon-fall-2026-demo',
+    src: '/images/gallery/hackathon-fall-2026-demo.webp',
+    width: 2000,
+    height: 1335,
+    alt: 'Team gathered around a laptop screen while one member demonstrates a Myo armband',
+    caption:
+      'demoing myo-lever at the Fall 2026 AWARE-AI Hackathon - Best Presentation award (AJ Barea, Kiransree Vijayakumar, Xinyi Liu)',
+    location: 'Rochester, NY'
+  },
+  {
     id: 'hackathon-best-ai-model',
     src: '/images/gallery/hackathon-best-ai-model.webp',
     width: 2000,
