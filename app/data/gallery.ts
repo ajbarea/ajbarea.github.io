@@ -815,5 +815,15 @@ export const galleryImages: GalleryImage[] = [
     caption: 'playing a VR RPG with Tini',
     location: 'Sandbox VR, San Francisco',
     video: { src: '/videos/gallery/sandboxvr-dragonfire-vertical.mp4', duration: 21 }
+  },
+  {
+    id: 'snowflake-devday-photobooth',
+    src: '/images/gallery/snowflake-devday-photobooth.webp',
+    width: 720,
+    height: 720,
+    alt: 'Photo-booth clip of four of us in capes, a blue helmet and a shield, swinging glow swords',
+    caption: 'silly video with three devs I met at Snowflake Dev Day',
+    location: 'San Francisco',
+    video: { src: '/videos/gallery/snowflake-devday-photobooth.mp4', duration: 7 }
   }
 ]
