@@ -87,7 +87,11 @@ export function registerVideoSlides(lightbox: PhotoSwipeLightbox): void {
   })
 
   lightbox.on('close', () => {
-    lightbox.pswp?.element?.querySelectorAll('video').forEach((v) => v.pause())
+    lightbox.pswp?.element?.querySelectorAll('video').forEach((v) => {
+      // A start queued for the next frame must not fire during the close animation.
+      pendingPlay.delete(v)
+      v.pause()
+    })
   })
 
   lightbox.on('pointerDown', (e) => {
