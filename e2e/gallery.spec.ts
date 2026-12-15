@@ -40,7 +40,10 @@ test.describe('gallery', () => {
 
     // Moving on pauses it and takes it out of the tab order: an off-screen
     // neighbour must never take focus (it scrolls the lightbox off its controls).
+    const counter = page.locator('.pswp__counter')
+    const onVideo = await counter.innerText()
     await page.keyboard.press('ArrowRight')
+    await expect(counter).not.toHaveText(onVideo)
     await expect.poll(() => opened!.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
     expect(await opened!.evaluate((v: HTMLVideoElement) => v.tabIndex)).toBe(-1)
     for (let i = 0; i < 6; i++) {
@@ -51,9 +54,13 @@ test.describe('gallery', () => {
       expect(inHidden).toBe(false)
     }
 
-    // Back on the video, then close: it is paused the moment the lightbox starts closing.
-    await page.keyboard.press('ArrowLeft')
-    await expect.poll(() => opened!.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
+    // Back on the video (the Previous button: the Tabs above may have moved
+    // keyboard focus), then close: it is paused the moment the lightbox starts closing.
+    await page.locator('.pswp__button--arrow--prev').click()
+    await expect(counter).toHaveText(onVideo)
+    await expect
+      .poll(() => opened!.evaluate((v: HTMLVideoElement) => !v.paused), { timeout: 10_000 })
+      .toBe(true)
     await page.keyboard.press('Escape')
     expect(await opened!.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
     await expect(page.locator('.pswp')).toHaveCount(0)
