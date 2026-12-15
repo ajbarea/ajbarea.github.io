@@ -217,18 +217,25 @@ onUnmounted(() => {
 
         <!-- Video badge, as in a phone's Photos grid: play glyph + length -->
         <template v-if="image.video">
-          <!-- Heroicons v2.2.0 play-circle (24/solid), MIT, Tailwind Labs -->
+          <!-- Heroicons v2.2.0 play-circle (24/solid), MIT, Tailwind Labs: its circle and
+               triangle kept as designed, recoloured to a shaded disc with a white triangle -->
           <svg
-            class="video-play absolute inset-0 m-auto h-14 w-14 text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.55)] transition-transform duration-300 motion-safe:group-hover:scale-110"
+            class="video-play absolute inset-0 m-auto h-14 w-14 drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-300 motion-safe:group-hover:scale-110"
             viewBox="0 0 24 24"
-            fill="currentColor"
             aria-hidden="true"
             focusable="false"
           >
+            <circle
+              cx="12"
+              cy="12"
+              r="9.75"
+              fill="rgb(0 0 0 / 0.55)"
+              stroke="rgb(255 255 255 / 0.85)"
+              stroke-width="0.85"
+            />
             <path
-              fill-rule="evenodd"
-              d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm14.024-.983a1.125 1.125 0 0 1 0 1.966l-5.603 3.113A1.125 1.125 0 0 1 9 15.113V8.887c0-.857.921-1.4 1.671-.983l5.603 3.113Z"
-              clip-rule="evenodd"
+              fill="#fff"
+              d="M16.274 11.017a1.125 1.125 0 0 1 0 1.966l-5.603 3.113A1.125 1.125 0 0 1 9 15.113V8.887c0-.857.921-1.4 1.671-.983l5.603 3.113Z"
             />
           </svg>
           <span
