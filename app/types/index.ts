@@ -224,15 +224,24 @@ export interface TimelineEntry {
 }
 
 // Gallery Image
+export interface GalleryVideo {
+  /** Path under `public/`, e.g. `/videos/gallery/foo.mp4` (H.264 + AAC, faststart). */
+  src: string
+  /** Length in whole seconds, shown on the tile as m:ss. */
+  duration: number
+}
+
 export interface GalleryImage {
   id: string
-  /** Path under `public/` — e.g. `/images/gallery/foo.webp`. */
+  /** Path under `public/`, e.g. `/images/gallery/foo.webp`. For a video, its poster frame. */
   src: string
   width: number
   height: number
   alt: string
   caption?: string
   location?: string
+  /** Set for a video item: the tile shows `src` with a play badge and the lightbox plays this. */
+  video?: GalleryVideo
 }
 
 // Resume View Mode

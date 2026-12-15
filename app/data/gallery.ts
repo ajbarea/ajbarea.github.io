@@ -756,5 +756,36 @@ export const galleryImages: GalleryImage[] = [
     alt: 'Profile photo 2025',
     caption: 'provided by RIT 2025',
     location: 'Rochester, NY'
+  },
+  // Videos: `src` is the poster frame; files live in `public/videos/gallery/`.
+  {
+    id: 'sandboxvr-dragonfire-trailer',
+    src: '/images/gallery/sandboxvr-dragonfire-trailer.webp',
+    width: 1280,
+    height: 720,
+    alt: 'Sandbox VR recap of our Seekers of the Shard: Dragonfire run, with shots of us in the VR room',
+    caption: 'playing a VR RPG with Tini',
+    location: 'Sandbox VR, San Francisco',
+    video: { src: '/videos/gallery/sandboxvr-dragonfire-trailer.mp4', duration: 85 }
+  },
+  {
+    id: 'sandboxvr-dragonfire-selfie',
+    src: '/images/gallery/sandboxvr-dragonfire-selfie.webp',
+    width: 1280,
+    height: 720,
+    alt: 'Our two VR characters on a snowy cliff under the northern lights',
+    caption: 'playing a VR RPG with Tini',
+    location: 'Sandbox VR, San Francisco',
+    video: { src: '/videos/gallery/sandboxvr-dragonfire-selfie.mp4', duration: 33 }
+  },
+  {
+    id: 'sandboxvr-dragonfire-vertical',
+    src: '/images/gallery/sandboxvr-dragonfire-vertical.webp',
+    width: 720,
+    height: 1280,
+    alt: 'Split view: us in the VR room above, our characters fighting giant spiders below',
+    caption: 'playing a VR RPG with Tini',
+    location: 'Sandbox VR, San Francisco',
+    video: { src: '/videos/gallery/sandboxvr-dragonfire-vertical.mp4', duration: 21 }
   }
 ]

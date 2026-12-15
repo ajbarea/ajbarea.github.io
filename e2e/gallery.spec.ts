@@ -20,4 +20,36 @@ test.describe('gallery', () => {
     const fill = await images.first().evaluate((img) => getComputedStyle(img).animationFillMode)
     expect(fill).toBe('backwards')
   })
+
+  test('a video tile shows its length and plays in the lightbox', async ({ page }) => {
+    await page.goto('/gallery')
+    const tile = page.locator('a[data-pswp-type="video"]').first()
+    await tile.scrollIntoViewIfNeeded()
+    await expect(tile).toHaveAccessibleName(/^Play video: .+ \d+:\d\d$/)
+    await expect(tile.locator('.video-duration')).toHaveText(/^\d+:\d\d$/)
+    await tile.click()
+
+    const video = page.locator('.pswp video.pswp__video').first()
+    await expect(video).toBeVisible()
+    expect(await video.getAttribute('src')).toMatch(/^\/videos\/gallery\/.+\.mp4$/)
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && !v.error))
+      .toBe(true)
+
+    // Leaving the slide pauses it; nothing plays behind the lightbox after close.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.pswp')).toHaveCount(0)
+  })
+
+  test('under reduced motion a video waits for the viewer', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/gallery')
+    const tile = page.locator('a[data-pswp-type="video"]').first()
+    await tile.scrollIntoViewIfNeeded()
+    await tile.click()
+    const video = page.locator('.pswp video.pswp__video').first()
+    await expect(video).toBeVisible()
+    await page.waitForTimeout(1000)
+    expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+  })
 })
