@@ -32,12 +32,30 @@ test.describe('gallery', () => {
     const video = page.locator('.pswp video.pswp__video').first()
     await expect(video).toBeVisible()
     expect(await video.getAttribute('src')).toMatch(/^\/videos\/gallery\/.+\.mp4$/)
+    await expect(video).toHaveAccessibleName(/.+/)
+    const opened = await video.elementHandle()
     await expect
-      .poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && !v.error))
+      .poll(() => opened!.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0))
       .toBe(true)
 
-    // Leaving the slide pauses it; nothing plays behind the lightbox after close.
+    // Moving on pauses it and takes it out of the tab order: an off-screen
+    // neighbour must never take focus (it scrolls the lightbox off its controls).
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => opened!.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+    expect(await opened!.evaluate((v: HTMLVideoElement) => v.tabIndex)).toBe(-1)
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab')
+      const inHidden = await page.evaluate(
+        () => !!document.activeElement?.closest('[aria-hidden="true"]')
+      )
+      expect(inHidden).toBe(false)
+    }
+
+    // Back on the video, then close: it is paused the moment the lightbox starts closing.
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(() => opened!.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
     await page.keyboard.press('Escape')
+    expect(await opened!.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
     await expect(page.locator('.pswp')).toHaveCount(0)
   })
 

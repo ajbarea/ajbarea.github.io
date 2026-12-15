@@ -34,6 +34,15 @@ export function registerVideoSlides(lightbox: PhotoSwipeLightbox): void {
     return itemData
   })
 
+  // Videos whose slide is current and should start once they are in the page.
+  const pendingPlay = new WeakSet<HTMLVideoElement>()
+  const startIfReady = (video: HTMLVideoElement) => {
+    if (!pendingPlay.has(video) || !video.isConnected) return
+    pendingPlay.delete(video)
+    // Autoplay with sound can be refused (Safari, a policy); the controls stay up.
+    video.play().catch(() => {})
+  }
+
   lightbox.on('contentLoad', (e) => {
     const { content } = e
     if (content.type !== 'video') return
@@ -43,20 +52,38 @@ export function registerVideoSlides(lightbox: PhotoSwipeLightbox): void {
     video.controls = true
     video.playsInline = true
     video.preload = 'metadata'
+    // Neighbour slides sit off-screen with aria-hidden; keep their video out of the tab order.
+    video.tabIndex = -1
+    if (content.data.alt) video.setAttribute('aria-label', String(content.data.alt))
     if (content.data.msrc) video.poster = content.data.msrc
     video.src = String(content.data.videoSrc ?? '')
     content.element = video
   })
 
   lightbox.on('contentActivate', ({ content }) => {
-    if (content.type !== 'video' || prefersReducedMotion()) return
+    if (content.type !== 'video') return
     const video = content.element as HTMLVideoElement | undefined
-    // Autoplay with sound can be refused (Safari, a policy); the controls stay up.
-    video?.play().catch(() => {})
+    if (!video) return
+    video.tabIndex = 0
+    if (prefersReducedMotion()) return
+    pendingPlay.add(video)
+    // The first slide activates before the lightbox appends it; contentAppend retries.
+    startIfReady(video)
+  })
+
+  lightbox.on('contentAppend', ({ content }) => {
+    const video = content.element
+    if (content.type !== 'video' || !(video instanceof HTMLVideoElement)) return
+    // contentAppend fires just before the element is inserted.
+    requestAnimationFrame(() => startIfReady(video))
   })
 
   lightbox.on('contentDeactivate', ({ content }) => {
-    if (content.type === 'video') (content.element as HTMLVideoElement | undefined)?.pause()
+    const video = content.element
+    if (content.type !== 'video' || !(video instanceof HTMLVideoElement)) return
+    pendingPlay.delete(video)
+    video.tabIndex = -1
+    video.pause()
   })
 
   lightbox.on('close', () => {
