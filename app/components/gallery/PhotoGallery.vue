@@ -217,16 +217,20 @@ onUnmounted(() => {
 
         <!-- Video badge, as in a phone's Photos grid: play glyph + length -->
         <template v-if="image.video">
-          <span
-            class="video-play absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/55 ring-2 ring-white/85 transition-transform duration-300 motion-safe:group-hover:scale-110"
+          <!-- Heroicons v2.2.0 play-circle (24/solid), MIT, Tailwind Labs -->
+          <svg
+            class="video-play absolute inset-0 m-auto h-14 w-14 text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.55)] transition-transform duration-300 motion-safe:group-hover:scale-110"
+            viewBox="0 0 24 24"
+            fill="currentColor"
             aria-hidden="true"
+            focusable="false"
           >
-            <svg viewBox="0 0 24 24" class="ml-0.5 h-5 w-5 fill-white" focusable="false">
-              <path
-                d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"
-              />
-            </svg>
-          </span>
+            <path
+              fill-rule="evenodd"
+              d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm14.024-.983a1.125 1.125 0 0 1 0 1.966l-5.603 3.113A1.125 1.125 0 0 1 9 15.113V8.887c0-.857.921-1.4 1.671-.983l5.603 3.113Z"
+              clip-rule="evenodd"
+            />
+          </svg>
           <span
             class="video-duration absolute bottom-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white"
             >{{ formatDuration(image.video.duration) }}</span
