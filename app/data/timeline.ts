@@ -52,7 +52,7 @@ export const researchExperience: ResearchExperience[] = [
     endDate: 'Present',
     bullets: [
       "Leading a research direction on coding agents that learn each organization's conventions and pool what generalizes, while each organization decides what may leave",
-      'Designed a pre-registered test of whether learned house style transfers at the project or the organization boundary, written up as a Stage 1 registered report in preparation for MSR 2027',
+      'Designed a pre-registered test of whether learned house style transfers at the project or the organization boundary; manuscript in preparation',
       "Built sphragis, an open study harness that collects public code review from Gerrit and GitHub under each host's terms, pseudonymizes it at ingestion, seals the test window by hash, and trains and scores LoRA adapters on Slurm GPU clusters",
       'Built a source-attribution measurement of whether the shared/private adapter splits in the federated personalization literature reveal the source organization in the half they transmit'
     ],

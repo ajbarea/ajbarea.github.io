@@ -134,7 +134,7 @@
       "title": "Investigador Doctoral",
       "bullets": [
         "Dirijo una línea de investigación sobre agentes de programación que aprenden las convenciones de cada organización y comparten lo que se generaliza, mientras cada organización decide qué puede salir",
-        "Diseñé una prueba prerregistrada de si el estilo propio aprendido de una organización se transfiere en la frontera del proyecto o de la organización, redactada como un informe registrado de Etapa 1 en preparación para MSR 2027",
+        "Diseñé una prueba prerregistrada de si el estilo propio aprendido de una organización se transfiere en la frontera del proyecto o de la organización; manuscrito en preparación",
         "Construí sphragis, un arnés de estudio abierto que recopila revisiones de código públicas de Gerrit y GitHub según los términos de cada plataforma, las seudonimiza al ingerirlas, sella la ventana de prueba mediante hash y entrena y evalúa adaptadores LoRA en clústeres de GPU con Slurm",
         "Construí una medición de atribución de origen que comprueba si las divisiones de adaptadores compartidos/privados de la literatura de personalización federada revelan la organización de origen en la mitad que transmiten"
       ]
@@ -430,7 +430,7 @@
     "iaai-27-makesense": {
       "title": "makesense: sensemaking gobernado con agentes sobre almacenes de datos heterogéneos para el análisis de inteligencia"
     },
-    "msr-2027-house-style": {
+    "house-style-study": {
       "title": "¿Pertenece el estilo propio aprendido en la revisión de código al grupo de proyectos, a la organización o a ninguno de los dos?"
     },
     "zenodo-techne-2026": {
