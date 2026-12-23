@@ -14,7 +14,7 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: 'chore(deps)'
+      prefix: 'chore'
       include: 'scope'
     groups:
       # Nuxt SEO modules release in lockstep (one shared nuxt-site-config), majors
@@ -40,7 +40,7 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: 'ci(deps)'
+      prefix: 'ci'
       include: 'scope'
     groups:
       github-actions:
