@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
-  retries: process.env['CI'] ? 2 : 0,
+  // A test that passes only on a second try hides a real fault.
+  retries: 0,
   workers: process.env['CI'] ? 1 : undefined,
   // In CI: annotations on the failing lines and one log line per test, so a failure is named
   // in the run log; the HTML report is the uploaded artifact.
@@ -13,7 +14,7 @@ export default defineConfig({
     : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:3000',
-    trace: 'on-first-retry'
+    trace: 'retain-on-failure'
   },
   projects: [
     {

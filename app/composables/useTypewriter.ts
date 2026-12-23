@@ -24,7 +24,6 @@ export function useTypewriter(texts: string[], options: TypewriterOptions = {}) 
     const fullText = currentFullText.value
 
     if (isDeleting.value) {
-      // Deleting characters
       displayText.value = fullText.substring(0, displayText.value.length - 1)
 
       if (displayText.value.length === 0) {
@@ -35,11 +34,9 @@ export function useTypewriter(texts: string[], options: TypewriterOptions = {}) 
         timeoutId = setTimeout(tick, deletingSpeed)
       }
     } else {
-      // Typing characters
       displayText.value = fullText.substring(0, displayText.value.length + 1)
 
       if (displayText.value === fullText) {
-        // Finished typing, pause then start deleting
         isTyping.value = false
         timeoutId = setTimeout(() => {
           isDeleting.value = true

@@ -177,7 +177,7 @@ export const projects: Project[] = [
   {
     id: 'bioradio-music',
     title: 'EMG-to-MIDI Music',
-    technologies: ['Python', 'BioRadio (EMG/EEG)', 'Lab Streaming Layer', 'MIDI', 'Zensical'],
+    technologies: ['Python', 'BioRadio (EMG)', 'Lab Streaming Layer', 'MIDI', 'Zensical'],
     types: ['ai-ml', 'hackathon'],
     thumbnailUrl: '/images/projects/bioradio.webp',
     screenshots: ['/images/projects/screenshots/bioradio.webp'],

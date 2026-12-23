@@ -47,7 +47,7 @@ export const hackathons: Hackathon[] = [
     technologies: [
       'Python',
       'MIDI',
-      'BioRadio (EMG/EEG)',
+      'BioRadio (EMG)',
       'Lab Streaming Layer',
       'Zensical',
       'Mermaid'

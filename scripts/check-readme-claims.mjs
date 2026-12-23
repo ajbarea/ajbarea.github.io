@@ -15,7 +15,7 @@
  * Exit codes: 0 = all assertions pass, 1 = at least one mismatch.
  */
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
@@ -122,10 +122,14 @@ if (!routesMatch) {
       `README routes math: ${perLocale} per locale × ${localeCount} locales = ${perLocale * localeCount}, but README claims ${total}`
     )
   }
-  // Note: the actual rendered count comes from `nuxt generate` output. This
-  // check only verifies internal consistency (math); a precise check would
-  // need to parse the .output/public/ tree after a build. Worth wiring into
-  // the build-check ci.yml job later if the routes count starts drifting.
+  // Each top-level page is one route per locale, except the catch-all `[...404].vue`.
+  // Folders are not counted: the only one, `blog/`, is withdrawn (see nuxt.config.ts).
+  const pages = readdirSync(resolve(root, 'app/pages')).filter((f) => /^[^[].*\.vue$/.test(f))
+  if (perLocale !== pages.length) {
+    failures.push(
+      `README routes: claims ${perLocale} per locale, but app/pages has ${pages.length} (${pages.join(', ')})`
+    )
+  }
 }
 
 // ─── Report ────────────────────────────────────────────────────────────────

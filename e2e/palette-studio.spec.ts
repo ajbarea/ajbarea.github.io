@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test.describe('Palette Studio', () => {
   test('opens palette studio, selects a named theme and updates root theme attributes', async ({
