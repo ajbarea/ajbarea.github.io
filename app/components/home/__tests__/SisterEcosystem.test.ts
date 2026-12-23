@@ -31,10 +31,8 @@ describe('SisterEcosystem', () => {
   })
 
   it('renders no role badges: the label was one vague noun per repo', () => {
-    // Asserted on the badge markup, not on page text. The words themselves
-    // legitimately appear in descriptions -- Velocity-FL's says "Performance
-    // and crowd-scale speed lane" -- so a substring match over wrapper.text()
-    // fails for the wrong reason.
+    // Asserted on the badge markup, not on page text: the same nouns ("research",
+    // "performance") may appear in a description.
     const wrapper = mount(SisterEcosystem)
     expect(wrapper.findAll('li a span.rounded-full')).toHaveLength(0)
     expect(wrapper.html()).not.toContain('bg-purple-100')

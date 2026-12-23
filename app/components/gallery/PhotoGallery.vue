@@ -22,10 +22,8 @@ const emit = defineEmits<{
 }>()
 
 /**
- * Fisher-Yates shuffle algorithm - O(n) in-place shuffle
- * Research: https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
- * Preferred over sort(() => Math.random() - 0.5) which has O(n log n) complexity
- * and produces biased results in some JS engines
+ * Fisher-Yates shuffle of a copy; sort(() => Math.random() - 0.5) would bias the order.
+ * https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
  */
 function shuffleArray<T>(array: T[]): T[] {
   const shuffled = [...array]

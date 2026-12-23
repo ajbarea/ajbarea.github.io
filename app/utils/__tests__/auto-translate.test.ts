@@ -130,7 +130,7 @@ describe('auto-translate source tracking (#151)', () => {
     expect(existsSync(join(localesDir, 'ja.hashes.json'))).toBe(false)
   })
 
-  // Blocking finding: ja.json was translated from older English than the committed en.json.
+  // ja.json was translated from older English than the committed en.json.
   it('retranslates a committed key whose English changed in a later commit (no map: git history)', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'en.json'), { ...baseEn, hero: { title: 'Committed Newer Title' } })
@@ -227,7 +227,7 @@ describe('auto-translate source tracking (#151)', () => {
     expect(derived.nav.home).toBe(mod.sha('Home'))
   })
 
-  // Should-fix 2: fall back per key, so a draft's good translation of a changed key survives.
+  // Fall back per key, so a draft's good translation of a changed key survives.
   it('keeps a current draft translation of a changed key while the rest comes from ja.json', async () => {
     const { dir, localesDir } = makeTempRepo()
     const editedEn = { ...baseEn, hero: { title: 'New Title' } }
@@ -264,7 +264,7 @@ describe('auto-translate source tracking (#151)', () => {
     expect(translated).toEqual(['hero.title'])
   })
 
-  // Should-fix 1: every discarded draft is kept under its own name.
+  // Every discarded draft is kept under its own name.
   it('backs up each discarded draft under a new name and never overwrites one', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'ja.draft.json'), { nav: { home: '一回目' } })
@@ -453,7 +453,7 @@ describe('auto-translate source tracking (#151)', () => {
     )
   })
 
-  // Round 4: committing --accept output must not let history vouch for a key the map flags.
+  // Committing --accept output must not let history vouch for a key the map flags.
   it('a failed key --accept wrote as English is retranslated after the commit', async () => {
     const { dir, localesDir } = makeTempRepo()
     writeJson(join(localesDir, 'en.json'), { ...baseEn, card: 'Card' })
@@ -483,7 +483,7 @@ describe('auto-translate source tracking (#151)', () => {
     expect(result.translatedPaths).toEqual(['card'])
   })
 
-  // Round 5: the map vouches for a value, not just an English text.
+  // The map vouches for a value, not just an English text.
   it('a draft edit --accept flagged stale stays stale after the commit, even with an unchanged map', async () => {
     const { dir, localesDir } = makeTempRepo()
     const en1 = { ...baseEn, hero: { title: 'Old Title' } }

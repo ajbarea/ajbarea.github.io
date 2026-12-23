@@ -1,13 +1,13 @@
 @import 'tailwindcss';
 @plugin "@tailwindcss/typography";
 
-/* Palette Studio Root Tokens & Dynamic OKLCH Color Engine */
+/* Palette Studio tokens: --primary-h and --primary-c drive the OKLCH ramp below */
 :root {
   /* Default: Ember theme (Warm amber & terracotta) */
   --primary-h: 38;
   --primary-c: 0.17;
 
-  /* Canvas and surface defaults (Light: primary-50, Dark: primary-950) */
+  /* Canvas and surface defaults (light) */
   --color-canvas: var(--color-primary-50);
   --color-surface-card: #ffffff;
   --color-surface-elevated: var(--color-primary-100);
@@ -66,9 +66,7 @@
     --primary-c: 0.16;
   }
 
-  /* Dark mode surface definitions: Two-Tone Duotone Architecture */
-  /* Tone 1: Deep Midnight Slate foundation (low-fatigue, zero halation) */
-  /* Tone 2: Dynamic chromatic accents (buttons, links, badges, dials) */
+  /* Dark mode surfaces: cards stay a fixed slate; only the canvas and accents follow the hue */
   :root.dark,
   .dark {
     --color-canvas: oklch(0.13 calc(var(--primary-c) * 0.12) var(--primary-h));

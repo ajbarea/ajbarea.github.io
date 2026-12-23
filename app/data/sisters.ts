@@ -4,9 +4,7 @@ export interface Sister {
 }
 
 // Order is deliberate: the two systems with published research first, then the
-// testbeds, then the lab site and the tooling. No `role` field any more; it fed
-// a coloured badge that labelled each repo with a single vague noun
-// (Innovation, Research, Performance) that the description already said better.
+// testbeds, then the lab site and the tooling.
 export const sisters: Sister[] = [
   {
     id: 'kourai-khryseai',

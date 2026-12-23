@@ -39,11 +39,9 @@ export default defineNuxtConfig({
     '@nuxt/image',
     '@nuxt/content',
     '@nuxtjs/i18n',
-    // research(2026-05): @nuxtjs/sitemap (v8) + @nuxtjs/robots (v6) — the Nuxt
-    // SEO discoverability modules. Sitemap auto-integrates with @nuxtjs/i18n
-    // (emits hreflang xhtml:link alternates) and auto-includes prerendered
-    // routes, replacing the hand-maintained public/sitemap.xml that had gone
-    // stale (5 of 46 routes, no localized URLs, lastmod frozen 2025-12-15).
+    // research(2026-05): @nuxtjs/sitemap reads the @nuxtjs/i18n locales (it emits
+    // hreflang xhtml:link alternates) and includes every prerendered route, so no
+    // sitemap is maintained by hand.
     // Listed after i18n per docs. Source: https://nuxtseo.com/docs/sitemap/guides/i18n
     '@nuxtjs/sitemap',
     '@nuxtjs/robots'
@@ -81,8 +79,8 @@ export default defineNuxtConfig({
     ]
   },
 
-  // Default IPX provider — serves local `public/images/` and generates
-  // responsive WebP/AVIF variants at `nuxt generate` time. No external CDN.
+  // No component uses <NuxtImg>: its /_ipx/ URLs need an image server, and GitHub
+  // Pages has none, so images are ready-made WebP files in plain <img> tags.
   image: {
     format: ['webp']
   },

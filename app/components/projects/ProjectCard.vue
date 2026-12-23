@@ -37,10 +37,8 @@ function openModal() {
   modalOpen.value = true
 }
 
-// Restore focus to the title button when the modal closes — useFocusTrap's
-// returnFocusOnDeactivate handles this internally, but we double-tap here
-// in case the modal was closed via the backdrop click rather than the
-// close button (focus trap deactivate path differs).
+// ProjectModal traps focus but does not give it back, so every way of closing it
+// returns focus to the title button here.
 function handleOpenChange(value: boolean) {
   modalOpen.value = value
   if (!value) {
@@ -236,11 +234,9 @@ function getTypeBadgeClasses(type: ProjectType): string {
 </template>
 
 <style scoped>
-/* Pseudo-content trick (2026 a11y best practice for accessible card grids):
-   the only interactive element on the card is the title <button>, but its
-   ::after stretches over the whole article so the entire card is a hit
-   target. Screen readers only announce one link (the title); sighted/touch
-   users get the full card area. Refs:
+/* The title <button>'s ::after stretches over the whole article, so a click
+   anywhere on the card opens the modal while a screen reader meets one button
+   named for the project. The shortcut links sit above the layer (z-[2]). Refs:
    - https://kittygiraudel.com/2022/04/02/accessible-cards/
    - https://www.damianwajer.com/blog/accessible-card-component/ */
 .project-card__title::after {
