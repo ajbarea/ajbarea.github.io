@@ -12,7 +12,7 @@ tooling changes.
 - cli_entrypoint: `npm run <script>` (see `package.json` `scripts`)
 - runner_module: no Python runner; npm scripts drive the pipeline
 - default_branch: `main` (renamed from `master` 2026-05-20; deploy.yml triggers on push)
-- has: Nuxt 4, Vue 3, Tailwind v4, Pinia, Nuxt Content, @nuxtjs/i18n (four locales — en / es / ja / zh), ESLint flat config, Prettier, Vitest, Playwright + @axe-core/playwright, PhotoSwipe + Cloudinary CDN, local-LLM translation pipeline via Ollama (Qwen2.5-7B-Instruct)
+- has: Nuxt 4, Vue 3, Tailwind v4, Pinia, Nuxt Content, @nuxtjs/i18n (four locales — en / es / ja / zh), ESLint flat config, Prettier, Vitest, Playwright + @axe-core/playwright, PhotoSwipe over local WebP images, local-LLM translation pipeline via Ollama (Qwen2.5-7B-Instruct)
 
 ## audit
 
@@ -29,12 +29,12 @@ Audit drives the wrapper `make` targets, which mirror `.github/workflows/ci.yml`
 
 ### Phase 3 — Granular lint
 
-4. `make lint` — `prettier --check .` + `eslint .` + `node scripts/check-readme-claims.mjs` (fragile-claims gate).
+4. `make lint` — `prettier --check .` + `eslint .` + `node scripts/check-readme-claims.mjs` (fragile-claims gate) + `node scripts/check-retired-names.mjs`.
 
 ### Phase 4 — Granular test
 
 5. `make test-unit` — `vitest --run` (component / composable / store tests).
-6. `make test-e2e` — `playwright test`. **Side-effectful**: spawns Chromium, needs `npx playwright install` first run. Skip when running headless / WSL2 without graphical support.
+6. `make test-e2e` — `playwright test`. **Side-effectful**: spawns Chromium, needs `npx playwright install` first run. Runs headless; it serves the last `make build` output on port 3000, so build first and check that the port is free.
 7. `make test` — combined unit + e2e.
 
 ### Phase 5 — End-to-end gates
@@ -43,6 +43,11 @@ Audit drives the wrapper `make` targets, which mirror `.github/workflows/ci.yml`
 9. `make validate` — `lint + test-unit + build`. Fast pre-push gate.
 10. `make ci` — `setup + lint + test + build`. Mirrors ci.yml end-to-end.
 11. `make audit` — `npm audit` (informational only; exits 0 even on findings).
+
+Workflow checks (`.github/workflows/zizmor.yml`; both need `uv`, which the rest of this repo does not):
+
+- `uvx zizmor@1.33.1 .github/`
+- `uvx --from actionlint-py==1.7.12.25 actionlint`
 
 Local audit extras (not wired into Makefile because they expect a running dev server):
 
@@ -66,6 +71,7 @@ Referenced configs a CI failure can trace to:
 - `nuxt.config.ts` (i18n, content, image, SSG output)
 - `.github/workflows/ci.yml` (lint + unit + build-check + e2e matrix)
 - `.github/workflows/deploy.yml` (push-on-main GitHub Pages deploy)
+- `.github/workflows/zizmor.yml` (zizmor + actionlint) and `pin-check.yml` (SHA pins)
 - `.npmrc`, `tsconfig.json`, `eslint.config.*`, `prettier` config (in `.prettierrc`)
 
 Tool error markers (extend the default grep set):
@@ -78,14 +84,14 @@ Tool error markers (extend the default grep set):
 - `playwright` (e2e failures)
 - `axe` / `accessibility` (a11y violations from `scripts/audit*.mjs`)
 
-Expected external PR checks: GitGuardian + the `ci.yml` matrix (lint + unit + build + e2e + README claims). `deploy.yml` is push-on-main only.
+Expected external PR checks: GitGuardian + the `ci.yml` jobs (lint with README claims, unit, build, e2e) + `zizmor` + `pin-check`. `deploy.yml` is push-on-main only.
 
 ## slop_ground_truth
 
 Source of truth for quantitative claims in README / blog:
 
-- **Locale strings:** `i18n/locales/{en,es,ja,zh}.json` — the canonical content surface. Claim about "~280 strings" or "four locales" must trace here.
-- **Prerendered route count:** `nuxt.config.ts` route generation rules; the README "64 prerendered routes (16 per locale)" claim derives from `nuxt generate` output.
+- **Locale strings:** `i18n/locales/{en,es,ja,zh}.json` — the canonical content surface. A claim about the string count or "four locales" must trace here.
+- **Prerendered route count:** the top-level pages in `app/pages/` × the locales in `nuxt.config.ts` (`/blog` is withdrawn and does not count). The sitemap lists the same routes. The "Prerendered N routes" line from `nuxt generate` is higher, since it also counts redirects, payloads, feeds and sitemaps.
 - **Project gallery counts:** `app/data/projects.ts` — claim about "N curated projects" + filter categories must trace here. Enforced at PR time by `scripts/check-readme-claims.mjs` (see `## fragile_docs`).
 - **Performance / accessibility scores:** `scripts/audit.mjs` / `scripts/audit-prod.mjs` reports under `/tmp/audit/` (ephemeral); persistent claims need a captured artifact.
 
@@ -95,11 +101,11 @@ Any quantitative claim not traceable to one of those is slop.
 
 Marketing claims in README.md most likely to drift away from the code, and how each is verified. The CI assertion script `scripts/check-readme-claims.mjs` runs on every PR; the registry below is the human-readable index of what it covers.
 
-| README claim                                               | Ground truth                                      | Verified by                                                                                                                                                                                          |
-| ---------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `**Project gallery:** N curated projects, filterable by …` | `app/data/projects.ts` — `types:` array per entry | `check-readme-claims.mjs` asserts count + every category label maps bidirectionally to a `types:` slug                                                                                               |
-| `**N locales:** …`                                         | `nuxt.config.ts` `i18n.locales` array             | `check-readme-claims.mjs` asserts the spelled-out word matches the array length                                                                                                                      |
-| `**N prerendered routes:** M per locale`                   | `nuxt generate` output under `.output/public/`    | `check-readme-claims.mjs` only verifies the internal `M × locales = N` math; precise route-count verification needs a `nuxt generate` pass and is wired into the `build-check` ci.yml job indirectly |
+| README claim                                               | Ground truth                                      | Verified by                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `**Project gallery:** N curated projects, filterable by …` | `app/data/projects.ts` — `types:` array per entry | `check-readme-claims.mjs` asserts count + every category label maps bidirectionally to a `types:` slug |
+| `**N locales:** …`                                         | `nuxt.config.ts` `i18n.locales` array             | `check-readme-claims.mjs` asserts the spelled-out word matches the array length                        |
+| `**N prerendered routes:** M per locale`                   | top-level pages in `app/pages/` × locales         | `check-readme-claims.mjs` asserts `M` against `app/pages/` and `M × locales = N`                       |
 
 When a new fragile claim lands in README, extend the script (a new `// ─── …` block) and add a row here. Don't add ungrounded numbers to README without a corresponding ground-truth file and an assertion — that's how drift starts.
 
@@ -110,9 +116,9 @@ Skip paths:
 - `.nuxt/`, `.output/`, `.nitro/`, `.data/`, `.cache/`, `dist/`, `node_modules/`
 - `package-lock.json`
 - `playwright-report/`, `test-results/`, `lighthouse*.json`
-- `public/images/projects/` (locally composited, uploaded to Cloudinary — gitignored)
+- `public/images/`, `public/videos/`, `public/documents/` (binary assets)
 - `i18n/locales/*.draft.json` (translation drafts from `scripts/auto-translate.mjs` — gitignored)
-- `design-assets/` (source `.webp` files for project thumbnails; not part of the site bundle)
+- `design-assets/` (background image for `scripts/compose-hero-cards.mjs`; not part of the site bundle)
 
 Subagent scan-area split:
 
@@ -132,9 +138,9 @@ There is no separate docs site for this repo — the site **is** the docs surfac
 - build_command: `npm run generate`
 - output_dir: `.output/public`
 - site_url: `https://ajbarea.github.io/`
-- action_pins (expected current, 2026-05 audit): `actions/checkout@v6.0.2`, `actions/setup-node@v6`, `actions/configure-pages@v6.0.0`, `actions/upload-pages-artifact@v5.0.0`, `actions/deploy-pages@v5.0.0`
+- action_pins: full commit SHAs in `.github/workflows/`, bumped by Dependabot and enforced by `pin-check.yml`
 - nav structure: i18n-aware — pages under `app/pages/` auto-route, hreflang alternates emitted per locale
 
 ## i18n
 
-Four locales — `en` (canonical), `es` (hand-authored), `ja` and `zh` (LLM-drafted via Qwen2.5-7B, AJ QA-pass before publish). Translation source policy lives in `IMPL.md` (the language-selector spec). Free-tier-only constraint is load-bearing: no paid translation APIs, no DeepL paid, no Google Cloud Translate. Drafts emitted by `scripts/auto-translate.mjs` land at `i18n/locales/*.draft.json` (gitignored); promote to `{lang}.json` after QA and register the locale in `nuxt.config.ts`.
+Four locales — `en` (canonical), `es` (hand-authored), `ja` and `zh` (LLM-drafted via Qwen2.5-7B, AJ QA-pass before publish). The i18n rules live in `ROADMAP.md`; the draft and promote workflow is in `README.md`. Free-tier-only constraint is load-bearing: no paid translation APIs, no DeepL paid, no Google Cloud Translate. Drafts emitted by `scripts/auto-translate.mjs` land at `i18n/locales/*.draft.json` (gitignored); promote to `{lang}.json` after QA and register the locale in `nuxt.config.ts`.

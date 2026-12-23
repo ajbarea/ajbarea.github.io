@@ -297,7 +297,7 @@
     },
     "bioradio-music": {
       "title": "Música EMG a MIDI",
-      "description": "Sonificación en tiempo real de bioseñales: EMG/EEG del BioRadio se transmiten por Lab Streaming Layer y se mapean a notas MIDI para interpretación en vivo. Proyecto en equipo del AWARE-AI Spring Hackathon con Victor Lockwood, Parth Kapur, Grant Bosworth y Sophia Caruana (febrero de 2026)."
+      "description": "Sonificación en tiempo real de bioseñales: el EMG del BioRadio se transmite por Lab Streaming Layer y se mapea a notas MIDI para interpretación en vivo. Proyecto en equipo del AWARE-AI Spring Hackathon con Victor Lockwood, Parth Kapur, Grant Bosworth y Sophia Caruana (febrero de 2026)."
     },
     "myo-lever": {
       "title": "Controlador Myo Lever",
@@ -386,7 +386,7 @@
     },
     "ne-agents-day-2026": {
       "title": "Kourai Khryseai: Desarrollo Transparente de Software Multi-Agente con Supervisión Humana",
-      "description": "Replantea la programación multi-agente como un problema de interpretabilidad mediante tres pilares: Monitor (observabilidad con OpenTelemetry / Jaeger / Prometheus), Comunicar (los agentes piden aclaración sobre requisitos ambiguos) y Controlar (ciclos de reparación acotados para una recuperación deliberada). Demuestra Hephaestus, un orquestador que enruta a agentes especialistas sobre MCP con estado compartido en SQLite."
+      "description": "Replantea la programación multi-agente como un problema de interpretabilidad mediante tres pilares: Monitor (observabilidad con OpenTelemetry / Jaeger / Prometheus), Comunicar (los agentes piden aclaración sobre requisitos ambiguos) y Controlar (ciclos de reparación acotados para una recuperación deliberada). Demuestra Hephaestus, un orquestador que enruta a agentes especialistas mediante A2A, con herramientas MCP y estado compartido en SQLite."
     },
     "rit-chai-poster-2026": {
       "title": "Interfaces Narrativas para el Desarrollo de Software Multi-Agente",
@@ -493,7 +493,7 @@
       },
       "phalanx-fl": {
         "name": "Phalanx-FL",
-        "description": "Banco de pruebas de ajuste fino LoRA federado sobre la versión actual de Flower, con trazas y métricas de OpenTelemetry para cada ronda y cliente."
+        "description": "Banco de pruebas de ajuste fino LoRA federado sobre el modelo de aplicación actual de Flower, con trazas y métricas de OpenTelemetry para cada ronda y cliente."
       },
       "pharos": {
         "name": "Pharos",
@@ -513,7 +513,7 @@
       },
       "orchestrate-triage": {
         "name": "Orchestrate Triage",
-        "description": "Triaje de incidencias con agentes sobre Claude Opus y la API Message Batches de Anthropic: clasifica, prioriza y enruta los reportes entrantes a escala de lote."
+        "description": "Agente de triaje de tickets de soporte sobre Claude Opus y la API Message Batches de Anthropic: clasifica cada ticket y luego responde a partir de un corpus de soporte o lo escala a una persona."
       }
     }
   },

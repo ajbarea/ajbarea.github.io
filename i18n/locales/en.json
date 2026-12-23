@@ -297,7 +297,7 @@
     },
     "bioradio-music": {
       "title": "EMG-to-MIDI Music",
-      "description": "Real-time biosignal sonification: EMG/EEG from the BioRadio streams over Lab Streaming Layer and maps to MIDI notes for live performance. AWARE-AI Spring Hackathon team project with Victor Lockwood, Parth Kapur, Grant Bosworth, and Sophia Caruana (Feb 2026)."
+      "description": "Real-time biosignal sonification: EMG from the BioRadio streams over Lab Streaming Layer and maps to MIDI notes for live performance. AWARE-AI Spring Hackathon team project with Victor Lockwood, Parth Kapur, Grant Bosworth, and Sophia Caruana (Feb 2026)."
     },
     "myo-lever": {
       "title": "Myo Lever Controller",
@@ -386,7 +386,7 @@
     },
     "ne-agents-day-2026": {
       "title": "Kourai Khryseai: Transparent Human-on-the-Loop Multi-Agent Software Development",
-      "description": "Reframes multi-agent coding as an interpretability problem via three pillars: Monitor (OpenTelemetry / Jaeger / Prometheus observability), Communicate (agents request clarification on ambiguous requirements), and Control (bounded repair loops for deliberate recovery). Demonstrates Hephaestus, an orchestrator routing to specialist agents over MCP with shared SQLite state."
+      "description": "Reframes multi-agent coding as an interpretability problem via three pillars: Monitor (OpenTelemetry / Jaeger / Prometheus observability), Communicate (agents request clarification on ambiguous requirements), and Control (bounded repair loops for deliberate recovery). Demonstrates Hephaestus, an orchestrator routing to specialist agents over A2A, with MCP tools and shared SQLite state."
     },
     "rit-chai-poster-2026": {
       "title": "Narrative Interfaces for Multi-Agent Software Development",
@@ -493,7 +493,7 @@
       },
       "phalanx-fl": {
         "name": "Phalanx-FL",
-        "description": "Federated LoRA fine-tuning testbed on the current Flower release, with OpenTelemetry traces and metrics for every round and client."
+        "description": "Federated LoRA fine-tuning testbed on the current Flower app model, with OpenTelemetry traces and metrics for every round and client."
       },
       "pharos": {
         "name": "Pharos",
@@ -513,7 +513,7 @@
       },
       "orchestrate-triage": {
         "name": "Orchestrate Triage",
-        "description": "Agentic issue triage on Claude Opus and the Anthropic Message Batches API: classifies, prioritizes, and routes incoming reports at batch scale."
+        "description": "Support-ticket triage agent on Claude Opus and the Anthropic Message Batches API: classifies each ticket, then answers from a support corpus or escalates to a person."
       }
     }
   },

@@ -297,7 +297,7 @@
     },
     "bioradio-music": {
       "title": "EMGからMIDIへの音楽",
-      "description": "リアルタイム生体信号ソニフィケーション：BioRadioからのEMG/EEGをLab Streaming Layer経由でストリーミングし、ライブ演奏用のMIDIノートにマッピング。AWARE-AI Spring Hackathonのチームプロジェクト（Victor Lockwood、Parth Kapur、Grant Bosworth、Sophia Caruanaとの共同、2026年2月）。"
+      "description": "リアルタイム生体信号ソニフィケーション：BioRadioからのEMGをLab Streaming Layer経由でストリーミングし、ライブ演奏用のMIDIノートにマッピング。AWARE-AI Spring Hackathonのチームプロジェクト（Victor Lockwood、Parth Kapur、Grant Bosworth、Sophia Caruanaとの共同、2026年2月）。"
     },
     "myo-lever": {
       "title": "Myoレバーコントローラー",
@@ -386,7 +386,7 @@
     },
     "ne-agents-day-2026": {
       "title": "Kourai Khryseai: 透明性のあるヒューマン・オン・ザ・ループ型マルチエージェントソフトウェア開発",
-      "description": "マルチエージェントによるコーディングを、解釈可能性の問題として3つの柱で再構成。Monitor（OpenTelemetry / Jaeger / Prometheusによる可観測性）、Communicate（曖昧な要件についてエージェントが質問）、Control（意図的な復旧のための境界付き修復ループ）。MCP経由で専門エージェントにルーティングし、SQLiteで状態を共有するオーケストレータ Hephaestus を実演。"
+      "description": "マルチエージェントによるコーディングを、解釈可能性の問題として3つの柱で再構成。Monitor（OpenTelemetry / Jaeger / Prometheusによる可観測性）、Communicate（曖昧な要件についてエージェントが質問）、Control（意図的な復旧のための境界付き修復ループ）。A2A経由で専門エージェントにルーティングし、MCPツールとSQLiteの共有状態を使うオーケストレータ Hephaestus を実演。"
     },
     "rit-chai-poster-2026": {
       "title": "マルチエージェントソフトウェア開発のためのナラティブインターフェース",
@@ -493,7 +493,7 @@
       },
       "phalanx-fl": {
         "name": "Phalanx-FL",
-        "description": "最新のFlowerリリース上の連合LoRAファインチューニング用テストベッドです。すべてのラウンドとクライアントのOpenTelemetryトレースとメトリクスを出力します。"
+        "description": "最新のFlowerアプリモデル上の連合LoRAファインチューニング用テストベッドです。すべてのラウンドとクライアントのOpenTelemetryトレースとメトリクスを出力します。"
       },
       "pharos": {
         "name": "Pharos",
@@ -513,7 +513,7 @@
       },
       "orchestrate-triage": {
         "name": "Orchestrate Triage",
-        "description": "Claude Opus と Anthropic Message Batches API を用いたエージェント型の問題トリアージ。受信したレポートをバッチ規模で分類・優先順位付け・振り分けします。"
+        "description": "Claude Opus と Anthropic Message Batches API を用いたサポートチケットのトリアージエージェント。各チケットを分類し、サポート文書に基づいて回答するか、担当者にエスカレーションします。"
       }
     }
   },

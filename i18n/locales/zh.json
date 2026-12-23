@@ -297,7 +297,7 @@
     },
     "bioradio-music": {
       "title": "EMG 到 MIDI 音乐",
-      "description": "实时生物信号声化：来自 BioRadio 的 EMG/EEG 通过 Lab Streaming Layer 流式传输并映射到 MIDI 音符以进行现场表演。AWARE-AI 春季黑客马拉松团队项目，与 Victor Lockwood、Parth Kapur、Grant Bosworth 和 Sophia Caruana 合作（2026 年 2 月）。"
+      "description": "实时生物信号声化：来自 BioRadio 的 EMG 通过 Lab Streaming Layer 流式传输并映射到 MIDI 音符以进行现场表演。AWARE-AI 春季黑客马拉松团队项目，与 Victor Lockwood、Parth Kapur、Grant Bosworth 和 Sophia Caruana 合作（2026 年 2 月）。"
     },
     "myo-lever": {
       "title": "Myo 杠杆控制器",
@@ -386,7 +386,7 @@
     },
     "ne-agents-day-2026": {
       "title": "Kourai Khryseai: 透明的人机交互多代理软件开发",
-      "description": "将多代理编程重新定义为可解释性问题，通过三大支柱：监控（使用OpenTelemetry / Jaeger / Prometheus可观测性），沟通（代理请求对模糊要求的澄清），以及控制（有界修复循环以实现故意恢复）。展示了Hephaestus，一个调度器通过MCP路由至专业代理，并共享SQLite状态。"
+      "description": "将多代理编程重新定义为可解释性问题，通过三大支柱：监控（使用OpenTelemetry / Jaeger / Prometheus可观测性），沟通（代理请求对模糊要求的澄清），以及控制（有界修复循环以实现故意恢复）。展示了Hephaestus，一个调度器通过A2A路由至专业代理，并使用MCP工具和共享SQLite状态。"
     },
     "rit-chai-poster-2026": {
       "title": "多代理软件开发的叙事界面",
@@ -493,7 +493,7 @@
       },
       "phalanx-fl": {
         "name": "Phalanx-FL",
-        "description": "基于最新 Flower 版本的联邦 LoRA 微调测试平台，为每一轮和每个客户端输出 OpenTelemetry 追踪与指标。"
+        "description": "基于最新 Flower 应用模型的联邦 LoRA 微调测试平台，为每一轮和每个客户端输出 OpenTelemetry 追踪与指标。"
       },
       "pharos": {
         "name": "Pharos",
@@ -513,7 +513,7 @@
       },
       "orchestrate-triage": {
         "name": "Orchestrate Triage",
-        "description": "基于 Claude Opus 和 Anthropic Message Batches API 的智能体问题分诊：按批量规模对传入的报告进行分类、排序与路由。"
+        "description": "基于 Claude Opus 和 Anthropic Message Batches API 的支持工单分诊智能体：对每张工单进行分类，然后依据支持文档作答，或升级给人工处理。"
       }
     }
   },

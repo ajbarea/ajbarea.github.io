@@ -198,7 +198,7 @@ const unsortedEntries: TimelineEntry[] = [
     ],
     icon: 'education',
     isCurrent: false,
-    sortDate: '2023-08-01'
+    sortDate: '2024-08-01'
   },
   {
     id: 'lowes',

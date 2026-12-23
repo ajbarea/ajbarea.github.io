@@ -4,7 +4,7 @@
 
 _A multilingual Nuxt 4 portfolio with prerendered SEO, dual industry/research resume views, and a local-LLM translation pipeline. Fork it and make it your own._
 
-[![Nuxt](https://img.shields.io/badge/Nuxt-4.4-00DC82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
+[![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?style=flat-square&logo=nuxt&logoColor=white)](https://nuxt.com)
 [![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind](https://img.shields.io/badge/Tailwind-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -22,7 +22,7 @@ _A multilingual Nuxt 4 portfolio with prerendered SEO, dual industry/research re
 
 A multilingual Nuxt 4 portfolio you can fork and make your own: four languages with prerendered `hreflang` SEO, a filterable project gallery, and dual industry/research resume views. The live demo is [ajbarea.github.io](https://ajbarea.github.io/).
 
-The full content surface (~280 strings) lives in `i18n/locales/*.json`, and structured data (profile, projects, timeline, publications, and so on) in `app/data/`. Swapping in your own content is mostly editing those files; adding a new language is a one-line config edit plus a translation file.
+The full content surface lives in `i18n/locales/*.json`, and structured data (profile, projects, timeline, publications, and so on) in `app/data/`. Swapping in your own content is mostly editing those files; adding a new language is a one-line config edit plus a translation file.
 
 ---
 
@@ -31,11 +31,12 @@ The full content surface (~280 strings) lives in `i18n/locales/*.json`, and stru
 - **Four locales:** English (canonical), Spanish (hand-authored), Japanese, Simplified Chinese
 - **Project gallery:** 15 curated projects, filterable by AI/ML, Federated Learning, Full-Stack, Robotics, Hackathon
 - **Dual resume views:** toggle between Industry and Research with separate experience streams
-- **Photo gallery:** PhotoSwipe lightbox over local WebP images
+- **Photo gallery:** PhotoSwipe lightbox over local WebP images and short video clips
 - **Contact:** email with click-to-copy, no form and no third-party relay
-- **Dark mode:** system-aware with manual toggle
-- **64 prerendered routes:** 16 per locale via static-site generation
-- **SEO:** `hreflang` on every page, self-pointing canonicals, `og:locale` alternates
+- **Palette Studio:** light, dark or system mode, named color themes, a hue dial, and tinted, black or neutral surfaces
+- **16 prerendered routes:** 4 per locale via static-site generation
+- **SEO:** `hreflang` on every page, self-pointing canonicals, `og:locale` alternates, a generated sitemap
+- **Feeds:** recent activity as `/rss.xml` and `/atom.xml`
 - **Reduced-motion** respected by the typewriter and text-scroller
 - **Local-LLM translation pipeline:** `scripts/auto-translate.mjs` calls Qwen2.5-7B via Ollama, validates placeholders, writes a reviewable draft
 
@@ -104,22 +105,24 @@ ajbarea.github.io/
 │   ├── assets/styles/          # global CSS + design tokens
 │   ├── components/
 │   │   ├── home/               # AuthorCard, ExperienceTimeline, ActivityHighlights, ExpertiseGrid, ContactSection, ...
-│   │   ├── projects/           # ProjectCard, ProjectFilter
+│   │   ├── projects/           # ProjectCard, ProjectFilter, ProjectModal
 │   │   ├── resume/             # ExperienceList, EducationCard, PublicationList, SkillsGrid, ResumeViewToggle
-│   │   ├── layout/             # TheNavigation, LanguageSelector, ThemeToggle
-│   │   └── ui/                 # ContactForm, ToastContainer
+│   │   ├── layout/             # TheNavigation, TheFooter, LanguageSelector, PaletteStudio, ...
+│   │   └── ui/                 # ToastContainer, OrcidIcon, ScholarIcon
 │   ├── composables/            # useTypewriter, useClipboard, useToast
-│   ├── data/                   # profile, projects, timeline, publications, hackathons, conferences, workshops, highlights
+│   ├── data/                   # profile, projects, timeline, publications, hackathons, conferences, workshops, highlights, gallery, ...
 │   ├── pages/                  # index, projects, resume, gallery (blog withdrawn)
 │   ├── stores/                 # Pinia stores
 │   └── types/                  # TypeScript interfaces
 ├── content/articles/           # placeholder drafts; /blog is not built or indexed
 ├── i18n/locales/               # en.json, es.json, ja.json, zh.json
 ├── public/                     # static assets, PDFs, favicons
-├── scripts/                    # audit, hero-card composition, auto-translate
+├── scripts/                    # audit, hero-card composition, auto-translate, README and name checks
+├── server/                     # RSS and Atom feed routes
 ├── e2e/                        # Playwright specs
 ├── nuxt.config.ts              # i18n locales, image format, SEO base URL
-└── IMPL.md                     # implementation spec (language-selector phases)
+├── ROADMAP.md                  # long-term plan, design and i18n rules
+└── IMPL.md                     # the current slice of work
 ```
 
 ---
@@ -161,7 +164,7 @@ i18n: {
 
 The `LanguageSelector` component picks up the new locale automatically from the dynamic locale list. `hreflang`, `canonical`, and `og:locale` tags update via `useLocaleHead({ seo: true })` on each page, so no code changes are required.
 
-For the full phased rollout (Phases 1a → 1b → 2 → 3) and the per-language quality observations, see [`IMPL.md`](IMPL.md).
+The i18n rules this site learned the hard way are in [`ROADMAP.md`](ROADMAP.md).
 
 ---
 
@@ -183,7 +186,7 @@ For full pre-push validation, `./lint.sh` runs format, lint, npm audit, unit tes
 
 ## Deployment
 
-Pushes to `main` trigger `.github/workflows/deploy.yml`, which runs `npm ci` and `npm run generate` on Node 24, then deploys `.output/public/` to GitHub Pages via the official Pages actions. The first run after a new locale lands prerenders the additional routes (16 per locale) automatically.
+Pushes to `main` trigger `.github/workflows/deploy.yml`, which runs `npm ci` and `npm run generate` on Node 24, then deploys `.output/public/` to GitHub Pages via the official Pages actions. The first run after a new locale lands prerenders the additional routes (4 per locale) automatically.
 
 ---
 
