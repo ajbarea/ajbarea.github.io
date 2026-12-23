@@ -97,10 +97,9 @@ export const publications: Publication[] = [
     doi: '10.5281/zenodo.24537544'
   },
   {
-    id: 'msr-2027-house-style',
+    id: 'house-style-study',
     authors: ['AJ Barea'],
-    venue:
-      'Stage 1 registered report, MSR 2027 Registered Reports track with Empirical Software Engineering',
+    venue: 'Pre-registered study',
     status: 'in-preparation'
   },
   {

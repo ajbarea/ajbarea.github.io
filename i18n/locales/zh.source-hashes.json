@@ -133,7 +133,7 @@
       },
       "rit-fa-doctoral": {
         "title": "fa6e280546c3fbc1",
-        "bullets": ["2e18ba02ef6a8fc5", "cad4339c7ef430d9", "0a20d0f63b688b6e", "93c1a0a7de696e0b"]
+        "bullets": ["2e18ba02ef6a8fc5", "5421f9c2621f3379", "0a20d0f63b688b6e", "93c1a0a7de696e0b"]
       },
       "ncsu-scads-2026": {
         "title": "c778bdac46a652d9",
@@ -276,7 +276,7 @@
       },
       "bioradio-music": {
         "title": "d5861fd945c5478d",
-        "description": "5ec920f22fe37461"
+        "description": "153c6afe375bffc6"
       },
       "myo-lever": {
         "title": "553f759a7c89e5a5",
@@ -365,7 +365,7 @@
       },
       "ne-agents-day-2026": {
         "title": "5e39fa626e8cebe7",
-        "description": "2cfbf9e79d0b6333"
+        "description": "3ca142457caf25ae"
       },
       "rit-chai-poster-2026": {
         "title": "28837ebc7b557286",
@@ -409,7 +409,7 @@
       "iaai-27-makesense": {
         "title": "b545143be93d4c26"
       },
-      "msr-2027-house-style": {
+      "house-style-study": {
         "title": "c68743fef30288dd"
       },
       "zenodo-techne-2026": {
@@ -472,7 +472,7 @@
         },
         "phalanx-fl": {
           "name": "99a3c92d0ab5ebbc",
-          "description": "1e7ca2edff08b335"
+          "description": "51534927712db5b6"
         },
         "pharos": {
           "name": "ba2f9050d27a6465",
@@ -492,7 +492,7 @@
         },
         "orchestrate-triage": {
           "name": "1df4f3f8df2fa09a",
-          "description": "47d0e162a5e9d10e"
+          "description": "96882debe8c8b136"
         }
       }
     },
@@ -634,7 +634,7 @@
       },
       "rit-fa-doctoral": {
         "title": "3c27e263a6cfc638",
-        "bullets": ["e90231b6ae496072", "28ab833ec0a41e58", "7354ec89ae1455bc", "7b034acccde96628"]
+        "bullets": ["e90231b6ae496072", "a2b0623b7d755b64", "7354ec89ae1455bc", "7b034acccde96628"]
       },
       "ncsu-scads-2026": {
         "title": "633e2b669d805065",
@@ -777,7 +777,7 @@
       },
       "bioradio-music": {
         "title": "c2fc3b22a6f5fe7e",
-        "description": "af86bb09be9b311b"
+        "description": "87be1e35a58b1a9d"
       },
       "myo-lever": {
         "title": "facd4acd78cb6c9b",
@@ -866,7 +866,7 @@
       },
       "ne-agents-day-2026": {
         "title": "9f3f85d4ef923a4f",
-        "description": "62a3c060751eda74"
+        "description": "b30576764277e31b"
       },
       "rit-chai-poster-2026": {
         "title": "75ab20dbd0d51ab6",
@@ -910,7 +910,7 @@
       "iaai-27-makesense": {
         "title": "0f4ef9f7ea471a81"
       },
-      "msr-2027-house-style": {
+      "house-style-study": {
         "title": "4155cb3dbd8b8b99"
       },
       "zenodo-techne-2026": {
@@ -973,7 +973,7 @@
         },
         "phalanx-fl": {
           "name": "99a3c92d0ab5ebbc",
-          "description": "eb5b528045cfa4dc"
+          "description": "d28a831b15c12deb"
         },
         "pharos": {
           "name": "ba2f9050d27a6465",
@@ -993,7 +993,7 @@
         },
         "orchestrate-triage": {
           "name": "1df4f3f8df2fa09a",
-          "description": "66f383346ceca846"
+          "description": "cf899d7ee0ad522c"
         }
       }
     },
