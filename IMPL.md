@@ -10,8 +10,9 @@ The current slice only. Long-term rules and the i18n decisions live in [ROADMAP.
     is now checked against `app/pages/`.
   - e2e tests block third-party hosts, wait for hydration after `goto`, and no longer retry.
   - zizmor and actionlint run in CI (`.github/workflows/zizmor.yml`).
-- **Next:** compare the changed pages before and after, prove the hydration wait on a slowed CPU, merge,
-  then check the changed cards on the live site.
+- **Next:** merge, then check the changed cards on the live site.
+- **Watch:** the light-mode Palette Studio e2e test failed once locally (the dialog did not open). The hydration
+  wait is a precaution, not a proven fix: 15 of 15 passed on a slowed CPU with and without it.
 - **Open:** the projects gallery from the portfolio's single source (#161).
 
 ## Verify
