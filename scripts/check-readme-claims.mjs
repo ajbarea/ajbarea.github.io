@@ -122,9 +122,9 @@ if (!routesMatch) {
       `README routes math: ${perLocale} per locale × ${localeCount} locales = ${perLocale * localeCount}, but README claims ${total}`
     )
   }
-  // Each top-level page is one route per locale. `[...404].vue` is not a route a
-  // visitor is sent to, and `blog/` is withdrawn (see nuxt.config.ts).
-  const pages = readdirSync(resolve(root, 'app/pages')).filter((f) => /^[a-z]+\.vue$/.test(f))
+  // Each top-level page is one route per locale, except the catch-all `[...404].vue`.
+  // Folders are not counted: the only one, `blog/`, is withdrawn (see nuxt.config.ts).
+  const pages = readdirSync(resolve(root, 'app/pages')).filter((f) => /^[^[].*\.vue$/.test(f))
   if (perLocale !== pages.length) {
     failures.push(
       `README routes: claims ${perLocale} per locale, but app/pages has ${pages.length} (${pages.join(', ')})`

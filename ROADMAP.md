@@ -9,7 +9,7 @@ When a roadmap item ships, its scope block here is removed; git and the merged p
 ## Polish
 
 - **Light-mode thumbnail treatment — resolved.** Dark-native thumbnails looked harsh on the light theme. The light-mode gallery-frame (hairline inset ring + soft inset shadow, near-invisible in dark) shipped 2026-05-25 as the non-asset fix, and **AJ confirmed it looks great** — so per-theme light image variants are **not planned**. Reference only if ever revisited: extend `Project` in `app/types/index.ts` with `thumbnailUrlLight?: string`, consume `useThemeStore().isDark` in ProjectCard's computed thumbnail, fall back to `thumbnailUrl`; reverted commit `cc00cb5` has the exact wiring + tests.
-- **Blog content (first post).** `/blog` is withdrawn: `app/pages/blog/` is built but every `/blog` URL redirects to home, because `content/articles/` holds only placeholder drafts. When a real post exists, remove the redirects and restore the prerender route, the nav link and the sitemap entry together (see the comments in `nuxt.config.ts`).
+- **Blog content (first post).** `/blog` is withdrawn: the pages exist in `app/pages/blog/`, but every `/blog` URL redirects to home, because `content/articles/` holds only placeholder drafts. When a real post exists, remove the redirects and restore the prerender route, the nav link and the sitemap entry together (see the comments in `nuxt.config.ts`).
 
 ---
 

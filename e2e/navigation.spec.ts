@@ -43,10 +43,11 @@ test.describe('Navigation', () => {
     // The articles were placeholder drafts, so the section is unpublished
     // rather than merely hidden. Both halves matter: a nav link that is gone
     // while the route still serves would leave the content indexable.
-    await expect(page.locator('nav a[href="/blog"]')).toHaveCount(0)
-
     await page.goto('/blog')
     await expect(page).toHaveURL(/\/$/)
+
+    await expect(page.locator('nav a[href="/projects"]').first()).toBeVisible()
+    await expect(page.locator('nav a[href="/blog"]')).toHaveCount(0)
   })
 
   test('should navigate between routes using navigation links', async ({ page }) => {
