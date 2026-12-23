@@ -40,8 +40,8 @@ export default defineNuxtConfig({
     '@nuxt/content',
     '@nuxtjs/i18n',
     // research(2026-05): @nuxtjs/sitemap reads the @nuxtjs/i18n locales (it emits
-    // hreflang xhtml:link alternates) and includes every prerendered route, so no
-    // sitemap is maintained by hand.
+    // hreflang xhtml:link alternates) and lists the prerendered pages, minus the
+    // `sitemap.exclude` entries below, so no sitemap is maintained by hand.
     // Listed after i18n per docs. Source: https://nuxtseo.com/docs/sitemap/guides/i18n
     '@nuxtjs/sitemap',
     '@nuxtjs/robots'

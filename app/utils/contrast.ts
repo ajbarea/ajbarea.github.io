@@ -101,7 +101,7 @@ export function evaluatePaletteContrast(
 /**
  * Verifies WCAG accessibility for palette-driven canvas and resting icon tokens:
  * - Light Ambiance: primary-50 canvas with #111827 text (>= 4.5:1) and primary-700 icon (>= 3.0:1)
- * - Dark Ambiance: primary-950 canvas with #f9fafb text (>= 4.5:1) and primary-400 icon (>= 4.5:1)
+ * - Dark Ambiance: primary-950 canvas with #f9fafb text (>= 4.5:1) and primary-400 icon (>= 3.0:1)
  */
 export function evaluateCanvasContrast(hue: number, chroma: number) {
   const primary50 = oklchToRgb(0.97, chroma * 0.22, hue)
