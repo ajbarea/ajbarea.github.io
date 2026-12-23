@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 // The open studio, with its Reset link showing: a11y.spec.ts scans pages, never the studio.
 for (const theme of ['light', 'dark'] as const) {

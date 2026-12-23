@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 /**
  * Theme toggle smoke: confirm the Pinia theme store and DOM are in sync.
