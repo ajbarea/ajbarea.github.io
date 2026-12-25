@@ -13,6 +13,9 @@ export function formatDuration(totalSeconds: number): string {
   return `${minutes}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+/** The part of CloseWatcher used here; TypeScript's DOM library does not have it yet. */
+type CloseWatcherConstructor = new () => { onclose: (() => void) | null; destroy(): void }
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -24,6 +27,7 @@ function prefersReducedMotion(): boolean {
  * native <video>: it plays (with sound) when its slide opens, pauses when the
  * user moves away or closes, never advances on its own, and waits for a tap
  * under reduced motion. Drags that start on the control bar go to the video.
+ * Escape closes the lightbox even while focus is inside the video's own controls.
  */
 export function registerVideoSlides(lightbox: PhotoSwipeLightbox): void {
   lightbox.addFilter('domItemData', (itemData, _element, linkEl) => {
@@ -84,9 +88,24 @@ export function registerVideoSlides(lightbox: PhotoSwipeLightbox): void {
     pendingPlay.delete(video)
     video.tabIndex = -1
     video.pause()
+    // An arrow click does not move focus, and keys would keep going to the hidden video.
+    if (document.activeElement === video) lightbox.pswp?.element?.focus()
+  })
+
+  // Chrome keeps keys pressed inside its video controls from the page, so PhotoSwipe never
+  // hears that Escape. The browser still reports it as a close request.
+  // research(2026-12): https://developer.mozilla.org/en-US/docs/Web/API/CloseWatcher
+  let closeWatcher: InstanceType<CloseWatcherConstructor> | undefined
+  // PhotoSwipe starts listening for keys here, once it is open and can be closed.
+  lightbox.on('bindEvents', () => {
+    const { CloseWatcher } = window as { CloseWatcher?: CloseWatcherConstructor }
+    if (!CloseWatcher) return
+    closeWatcher = new CloseWatcher()
+    closeWatcher.onclose = () => lightbox.pswp?.close()
   })
 
   lightbox.on('close', () => {
+    closeWatcher?.destroy()
     lightbox.pswp?.element?.querySelectorAll('video').forEach((v) => {
       // A start queued for the next frame must not fire during the close animation.
       pendingPlay.delete(v)

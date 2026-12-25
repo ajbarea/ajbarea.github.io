@@ -1,9 +1,10 @@
 # IMPL
 
-## Branch test/no-live-targets: no test can reach real files
+## Branch fix/gallery-video-pause: Escape works from the video controls
 
-- **Slice** (test setup only): `vitest.setup.ts` drops inherited `GIT_*` variables; `vitest.config.ts` plants dead ones, so a missing drop fails.
-- **Verify**: `npx vitest run app/utils/__tests__/auto-translate.test.ts`
+- **Slice:** `app/utils/gallery-video.ts` closes the lightbox on the browser's close request, and
+  moves focus off a video whose slide is left. Two tests in `e2e/gallery.spec.ts` hold it.
+- **Verify**: `make build`, then `npx playwright test gallery.spec.ts` with port 3000 free.
 - **Next**: PR, a fresh Opus review until one is clean, merge.
 
 The current slice only. Long-term rules and the i18n decisions live in [ROADMAP.md](ROADMAP.md).

@@ -66,6 +66,49 @@ test.describe('gallery', () => {
     await expect(page.locator('.pswp')).toHaveCount(0)
   })
 
+  // Chrome keeps every key pressed inside its video controls to itself: the page gets no keydown.
+  // The shuffle is held in data order, where the videos are neighbours; at random, two videos
+  // meet in about one load in 22, which made the test above fail now and then.
+  test.describe('with focus inside the video controls', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        Math.random = () => 0.999999
+      })
+      await page.goto('/gallery')
+      const tile = page.locator('a[data-pswp-type="video"]').first()
+      await tile.scrollIntoViewIfNeeded()
+      await tile.click()
+      const video = page.locator('.pswp__item[aria-hidden="false"] video')
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true)
+      // The neighbour slides appear when the opening animation ends; keys work from then on.
+      await expect(page.locator('.pswp__item').first()).toHaveCSS('display', 'block')
+      // First Tab: the video itself. Second: the first of its controls.
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Tab')
+        await expect(video).toBeFocused()
+      }
+    })
+
+    test('Escape pauses the video and closes the lightbox', async ({ page }) => {
+      const video = await page.locator('.pswp__item[aria-hidden="false"] video').elementHandle()
+      await page.keyboard.press('Escape')
+      expect(await video!.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+      await expect(page.locator('.pswp')).toHaveCount(0)
+    })
+
+    test('moving to the next video takes the focus off the hidden one', async ({ page }) => {
+      const counter = page.locator('.pswp__counter')
+      const first = await counter.innerText()
+      await page.locator('.pswp__button--arrow--next').click()
+      await expect(counter).not.toHaveText(first)
+      expect(
+        await page.evaluate(() => !!document.activeElement?.closest('[aria-hidden="true"]'))
+      ).toBe(false)
+      await page.keyboard.press('ArrowLeft')
+      await expect(counter).toHaveText(first)
+    })
+  })
+
   test('under reduced motion a video waits for the viewer', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/gallery')
