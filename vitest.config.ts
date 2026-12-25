@@ -11,6 +11,14 @@ export default defineVitestConfig({
     include: ['app/**/__tests__/**/*.test.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
     setupFiles: ['./vitest.setup.ts'],
+    // What git exports to the hooks it runs, naming no repository: a test that starts git fails
+    // unless vitest.setup.ts dropped them, as it must when they name a real one.
+    env: {
+      GIT_DIR: '/dev/null/inherited',
+      GIT_WORK_TREE: '/dev/null/inherited',
+      GIT_INDEX_FILE: '/dev/null/inherited',
+      GIT_OBJECT_DIRECTORY: '/dev/null/inherited'
+    },
     pool: 'forks',
     // Vitest 5's fsModuleCache (default on) replays transforms that break under the
     // Nuxt environment on the second run: unplugin-vue-i18n's virtual locale module
