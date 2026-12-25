@@ -111,6 +111,10 @@ afterEach(() => {
   }
 })
 
+it('no variable that points git at another repository reaches a test', () => {
+  expect(Object.keys(process.env).filter((name) => name.startsWith('GIT_'))).toEqual([])
+})
+
 describe('auto-translate source tracking (#151)', () => {
   it('a clean tree translates nothing and reuses every committed key', async () => {
     const { dir, localesDir } = makeTempRepo()

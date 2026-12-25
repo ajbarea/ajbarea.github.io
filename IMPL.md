@@ -1,5 +1,11 @@
 # IMPL
 
+## Branch test/no-live-targets: no test can reach real files
+
+- **Slice** (test setup only): `vitest.setup.ts` drops inherited `GIT_*` variables; `vitest.config.ts` plants dead ones, so a missing drop fails.
+- **Verify**: `npx vitest run app/utils/__tests__/auto-translate.test.ts`
+- **Next**: PR, a fresh Opus review until one is clean, merge.
+
 The current slice only. Long-term rules and the i18n decisions live in [ROADMAP.md](ROADMAP.md).
 
 ## Now (2026-12-23): study wording (`fix/study-wording`)

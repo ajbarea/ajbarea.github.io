@@ -21,3 +21,9 @@ const i18n = createI18n({
 })
 
 config.global.plugins = [...(config.global.plugins ?? []), i18n]
+
+// Git exports GIT_DIR and more to the hooks it runs; from one, a test's `git init` or
+// `git commit` in its own folder would act on the repository being committed to.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith('GIT_')) Reflect.deleteProperty(process.env, name)
+}
